@@ -1337,11 +1337,10 @@ function initHidTest() {
             target.closest("select, textarea, input[type='text']"));
     }
 
-    // F5 dan F12 ikut diblokir selama KeyLab terbuka. Ctrl+R dan Ctrl+Shift+I/J
-    // sengaja dibiarkan sebagai jalan keluar untuk reload dan DevTools saat pengembangan.
+    // F5, F12, Ctrl+R, dan Ctrl+Shift+R ikut diblokir selama KeyLab terbuka.
+    // Hanya Ctrl+Shift+I/J yang sengaja dibiarkan sebagai jalan keluar untuk DevTools.
     function keepBrowserDefault(event) {
-        return (event.ctrlKey && event.code === "KeyR") ||
-            (event.ctrlKey && event.shiftKey && (event.code === "KeyI" || event.code === "KeyJ"));
+        return event.ctrlKey && event.shiftKey && (event.code === "KeyI" || event.code === "KeyJ");
     }
 
     window.addEventListener("keydown", (event) => {

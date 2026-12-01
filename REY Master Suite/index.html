@@ -161,7 +161,7 @@ const MODS = [
  {id:'comp', n:'Compressor', g:0, p:[P('thr','Threshold',-60,0,-18,' dB'),P('ratio','Ratio',1,20,3,':1'),P('atk','Attack',0,100,10,' ms'),P('rel','Release',20,1000,200,' ms'),P('knee','Knee',0,40,6,' dB'),P('mk','Makeup',0,18,0,' dB')]},
  {id:'mb', n:'Multiband', g:2, p:[0,1,2,3].flatMap(k => [P('t'+k,'Thresh',-60,0,-24,' dB'),P('r'+k,'Ratio',1,10,2,':1'),P('g'+k,'Gain',-12,12,0,' dB')])},
  {id:'sat', n:'Saturation', g:1, p:[P('drive','Drive',0,24,8,' dB'),P('locut','Low Cut',20,500,20,' Hz'),P('hicut','High Cut',2000,20000,20000,' Hz'),P('tone','Tone',-12,12,0,' dB'),P('out','Output',-12,12,0,' dB'),P('mix','Mix',0,100,100,'%')]},
- {id:'air', n:'Air & Presence', g:1, p:[P('pres','Mid Air',0,9,2,' dB'),P('air','High Air',0,12,3,' dB'),P('trim','Trim',-12,12,0,' dB')]},
+ {id:'air', n:'Air & Presence', g:1, p:[P('pres','Mid High',0,10,3,''),P('air','High',0,10,4,''),P('trim','Trim',-12,12,0,' dB')]},
  {id:'chorus', n:'Chorus', g:2, p:[P('rate','Rate',.1,5,.8,' Hz'),P('depth','Depth',0,8,3,' ms'),P('fb','Feedback',0,80,0,'%'),P('mix','Mix',0,100,40,'%')]},
  {id:'imager', n:'Stereo Imager', g:1, p:[P('width','Width',0,200,100,'%'),P('bass','Mono Bass',20,400,20,' Hz')]},
  {id:'delay', n:'Delay', g:2, p:[P('time','Delay',10,1500,350,' ms'),P('fb','Feedback',0,95,35,'%'),P('tone','Tone',500,16000,6000,' Hz'),P('wob','Wobble',0,100,0,'%'),P('mix','Mix',0,100,25,'%')]},
@@ -170,7 +170,7 @@ const MODS = [
  {id:'meter', n:'Loudness', g:0, meter:1}
 ];
 MODS.forEach(m => { m.v = {}; (m.p || []).forEach(p => m.v[p.k] = p.d); m.on = m.id === 'eq'; });
-const SATM = MODS.find(m => m.id === 'sat'); SATM.v.style = 0; SATM.v.punish = 0; ['chorus', 'delay', 'reverb'].forEach(id => MODS.find(m => m.id === id).v.mode = 0);
+const SATM = MODS.find(m => m.id === 'sat'); SATM.v.style = 0; SATM.v.punish = 0; SATM.v.sens = 1; ['chorus', 'delay', 'reverb'].forEach(id => MODS.find(m => m.id === id).v.mode = 0);
 MODS.find(m => m.id === 'deess').v.listen = 0; const MBM = MODS.find(m => m.id === 'mb'); MBM.v.x1 = 120; MBM.v.x2 = 800; MBM.v.x3 = 5000; const GM = MODS.find(m => m.id === 'gate'); GM.v.mode = 0; for (let k = 0; k < 8; k++) GM.v['nth' + k] = -70;
 const EQ = [[50,'lowshelf'],[120],[300],[800],[2000],[5000],[10000],[16000,'highshelf']].map(a => ({f:a[0], g:0, q:1, on:true, t:a[1] || 'peaking'}));
 const COL = ['#e8b84b','#4fd3e8','#c06be8','#5fd38a','#f07a5a','#6b8ef0','#f06b9a','#c4e04b'];
@@ -182,7 +182,8 @@ const RVP = [{p: 3, a: .08}, {p: 2.5, a: .005}, {p: 3.5, a: .01}, {p: 3, a: .03}
 const ir = (c, s, md) => { const R = RVP[md], sec = md === 2 ? Math.min(s, 1.2) : s, n = Math.floor(c.sampleRate * sec), b = c.createBuffer(2, n, c.sampleRate);
   for (let h = 0; h < 2; h++) { const d = b.getChannelData(h); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, R.p) * Math.min(1, i / n / R.a);
     if (md === 2) for (let k = 0; k < 14; k++) d[Math.floor(c.sampleRate * (.004 + k * .0045 + Math.random() * .003))] += (Math.random() - .5) * 1.2 * (1 - k / 14); } return b; };
-const CURVES = [x => Math.tanh(2 * x) / Math.tanh(2), x => Math.tanh(1.6 * x + .35 * x * x) / Math.tanh(1.95), x => 1.5 * x - .5 * x * x * x, x => Math.atan(3 * x) / Math.atan(3), x => { const a = Math.abs(x) * 1.4; return Math.sign(x) * (a < .7 ? a : .7 + (1 - Math.exp(-(a - .7) * 8)) * .3); }];
+const TUBE_K = 1.4, TUBE_B = .16, RNG = [1, 3, 1, 1, 1], SENS = [-6, 0, 6]; /* SENS: Sensitivity SOFT / NORMAL / HIGH = tambahan dB pada input saturasi */ /* RNG: jangkauan input kurva per gaya (TUBE memakai +-3 agar jenuh mulus) */
+const CURVES = [x => Math.tanh(2 * x) / Math.tanh(2), x => (Math.tanh(TUBE_K * (x + TUBE_B)) - Math.tanh(TUBE_K * TUBE_B)) / (TUBE_K * (1 - Math.pow(Math.tanh(TUBE_K * TUBE_B), 2))), x => 1.5 * x - .5 * x * x * x, x => Math.atan(3 * x) / Math.atan(3), x => { const a = Math.abs(x) * 1.4; return Math.sign(x) * (a < .7 ? a : .7 + (1 - Math.exp(-(a - .7) * 8)) * .3); }];
 const mkup = (t, r, k) => .6 * Math.min(0, t + k / 2) * (1 - 1 / r);
 const bq = (c, t) => { const f = c.createBiquadFilter(); f.type = t; f.Q.value = -3.0103; return f; };
 const FX = {
@@ -215,13 +216,24 @@ const FX = {
    return {i:e, o:m, n, a:[a1, a2], set(v) { n.threshold.value = v.thr; n.ratio.value = v.ratio; n.attack.value = v.atk / 1000; n.release.value = v.rel / 1000; n.knee.value = v.knee; m.gain.value = dB(v.mk + mkup(v.thr, v.ratio, v.knee)); }}; },
  lim: c => { const d = G(c), n = c.createDynamicsCompressor(), mk = G(c), a1 = c.createAnalyser(), a2 = c.createAnalyser(); a1.fftSize = a2.fftSize = 512; d.connect(n); d.connect(a1); n.connect(mk); mk.connect(a2); n.ratio.value = 20; n.knee.value = 0; n.attack.value = .001;
    return {i:d, o:mk, n, a:[a1, a2], set(v) { mk.gain.value = dB(mkup(v.ceil, 20, 0)); d.gain.value = dB(v.drive); n.threshold.value = v.ceil; n.release.value = v.rel / 1000; }}; },
- sat: c => { const a = G(c), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), w = c.createWaveShaper(), ts = c.createBiquadFilter(), dc = c.createBiquadFilter(), b = G(c);
+ sat: c => { const a = G(c), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), w = c.createWaveShaper(), ts = c.createBiquadFilter(), dc = c.createBiquadFilter(), b = G(c), lb = c.createBiquadFilter(), hs = c.createBiquadFilter();
    hp.type = 'highpass'; lp.type = 'lowpass'; ts.type = 'highshelf'; ts.frequency.value = 1000; dc.type = 'highpass'; dc.frequency.value = 15; w.oversample = '4x';
-   a.connect(hp); hp.connect(lp); lp.connect(w); w.connect(ts); ts.connect(dc); dc.connect(b); const m = mixer(c, a, b); let ls = -1;
-   return {i:m.i, o:m.o, set(v) { if (v.style !== ls) { ls = v.style; w.curve = new Float32Array(2048).map((_, i) => CURVES[ls](i / 1023.5 - 1)); } const dr = v.drive + (v.punish ? 20 : 0);
-     hp.frequency.value = v.locut; lp.frequency.value = v.hicut; ts.gain.value = v.tone; a.gain.value = dB(dr); b.gain.value = dB(v.out - dr / 2.5); m.mix(v.mix); }}; },
- air: c => { const p = c.createBiquadFilter(), h = c.createBiquadFilter(), t = G(c); p.type = 'peaking'; p.frequency.value = 4500; p.Q.value = .7; h.type = 'highshelf'; h.frequency.value = 12000; p.connect(h); h.connect(t);
-   return {i:p, o:t, f:[p, h], set(v) { p.gain.value = v.pres; h.gain.value = v.air; t.gain.value = dB(v.trim); }}; },
+   a.connect(hp); hp.connect(lp); lp.connect(w); lb.type = 'lowshelf'; lb.frequency.value = 150; hs.type = 'highshelf'; hs.frequency.value = 9000; w.connect(ts); ts.connect(lb); lb.connect(hs); hs.connect(dc); dc.connect(b); const m = mixer(c, a, b); let ls = -1;
+   return {i:m.i, o:m.o, set(v) { if (v.style !== ls) { ls = v.style; w.curve = new Float32Array(2048).map((_, i) => CURVES[ls]((i / 1023.5 - 1) * RNG[ls])); } const dr = v.drive + (v.punish ? 20 : 0) + SENS[v.sens], tb = ls === 1, R = RNG[ls];
+     /* TUBE: bobot low-mid (~150 Hz) naik dan HF (~9 kHz) melunak seiring drive; level dijaga sama lewat kompensasi dari kurva itu sendiri */
+     lb.gain.value = tb ? Math.min(Math.max(dr, 0) * .12, 3) : 0; hs.gain.value = tb ? -Math.min(Math.max(dr, 0) * .1, 2.5) : 0;
+     hp.frequency.value = v.locut; lp.frequency.value = v.hicut; ts.gain.value = v.tone; a.gain.value = dB(dr) / R;
+     b.gain.value = dB(v.out + (tb ? 20 * Math.log10(.3 / CURVES[1](clamp(dB(dr) * .3, -RNG[1], RNG[1]))) : -dr / 2.5)); m.mix(v.mix); }}; },
+ air: c => { const i = G(c), sum = G(c), t = G(c), pk = c.createBiquadFilter(), sh = c.createBiquadFilter();
+   /* Gaya Fresh Air: EQ halus (Mid High / High) + harmonik paralel yang dibangkitkan dari pita 2,5-7 kHz, hanya bagian harmonik di atas 7 kHz / 12 kHz yang ditambahkan */
+   pk.type = 'peaking'; pk.frequency.value = 4500; pk.Q.value = .7; sh.type = 'highshelf'; sh.frequency.value = 10000; i.connect(pk); pk.connect(sh); sh.connect(sum); sum.connect(t);
+   const GP = 8, XR = 4, crv = new Float32Array(2048).map((_, n) => { const x = (n / 1023.5 - 1) * XR, k = 3, b = .12; return (Math.tanh(k * (x + b)) - Math.tanh(k * b)) / (k * (1 - Math.pow(Math.tanh(k * b), 2))); });
+   const hp4 = (f, nodes) => [-5.3345, 2.3238].map(q => { const n = c.createBiquadFilter(); n.type = 'highpass'; n.frequency.value = f; n.Q.value = q; nodes.push(n); return n; });
+   const mk = (pre, post) => { const chain = [], ws = c.createWaveShaper(), g1 = G(c, GP / XR), g2 = G(c, 1 / GP), out = G(c, 0); ws.curve = crv; ws.oversample = '4x';
+     pre.forEach(([ty, f]) => { const n = bq(c, ty); n.frequency.value = f; chain.push(n); }); let prev = i; chain.forEach(n => { prev.connect(n); prev = n; });
+     prev.connect(g1); g1.connect(ws); ws.connect(g2); prev = g2; hp4(post, []).forEach(n => { prev.connect(n); prev = n; }); prev.connect(out); out.connect(sum); return out; };
+   const mid = mk([['highpass', 2500], ['lowpass', 4500]], 7000), hi = mk([['highpass', 5000], ['lowpass', 7000]], 12000);
+   return {i, o:t, f:[pk, sh], set(v) { pk.gain.value = v.pres * .4; sh.gain.value = v.air * .5; mid.gain.value = v.pres / 10 * .8; hi.gain.value = v.air / 10; t.gain.value = dB(v.trim); }}; },
  chorus: c => { const s = G(c), we = G(c), fb = G(c), vs = [1, 1.13, .87].map(mul => { const d = c.createDelay(.05), l = c.createOscillator(), g = G(c), vg = G(c); l.connect(g); g.connect(d.delayTime); l.start(); s.connect(d); d.connect(vg); vg.connect(we); return {d, l, g, vg, mul}; });
    we.connect(fb); fb.connect(s); const m = mixer(c, s, we), MD = [{b: .018, v: [1, 0, 0]}, {b: .0025, v: [1, 0, 0]}, {b: .015, v: [.6, .6, .6]}, {b: .008, v: [1, 0, 0], wet: 1}];
    return {i:m.i, o:m.o, set(v) { const md = MD[v.mode]; vs.forEach((x, k) => { x.d.delayTime.value = md.b; x.l.frequency.value = v.rate * x.mul; x.g.gain.value = Math.min(v.depth / 1000, md.b * .9); x.vg.gain.value = md.v[k]; }); fb.gain.value = Math.min(v.fb / 100, .85); m.mix(md.wet ? 100 : v.mix); }}; },
@@ -359,12 +371,13 @@ function modePanel(b, m) {
 function satPanel(b, m) {
   b.classList.add('dec'); const pp = k => m.p.find(p => p.k === k);
   const col = (cls, ks) => { const d = document.createElement('div'); d.className = cls; ks.forEach(k => d.appendChild(knob(m, pp(k)))); return d; };
-  const mid = document.createElement('div'), st = document.createElement('div'), pun = document.createElement('button'), right = document.createElement('div');
-  mid.className = 'dmid'; st.className = 'styles'; pun.className = 'punish'; pun.textContent = 'PUNISH'; right.className = 'dr';
-  const sync = () => { [...st.children].forEach((x, i) => x.classList.toggle('on', i === engine.param('sat', 'style'))); pun.classList.toggle('on', !!engine.param('sat', 'punish')); };
+  const mid = document.createElement('div'), st = document.createElement('div'), sn = document.createElement('div'), pun = document.createElement('button'), right = document.createElement('div');
+  mid.className = 'dmid'; st.className = 'styles'; sn.className = 'styles'; pun.className = 'punish'; pun.textContent = 'PUNISH'; right.className = 'dr';
+  const sync = () => { [...st.children].forEach((x, i) => x.classList.toggle('on', i === engine.param('sat', 'style'))); [...sn.children].forEach((x, i) => x.classList.toggle('on', i === engine.param('sat', 'sens'))); pun.classList.toggle('on', !!engine.param('sat', 'punish')); };
   ['TAPE', 'TUBE', 'CONSOLE', 'XFMR', 'HARD'].forEach((n, i) => { const x = document.createElement('button'); x.textContent = n; x.onclick = () => { autoOn(m); engine.param('sat', 'style', i); sync(); }; st.appendChild(x); });
+  ['SOFT', 'NORMAL', 'HIGH'].forEach((n, i) => { const x = document.createElement('button'); x.textContent = n; x.title = 'Sensitivity: seberapa keras sinyal menghantam saturasi (' + ['-6', '0', '+6'][i] + ' dB)'; x.onclick = () => { autoOn(m); engine.param('sat', 'sens', i); sync(); }; sn.appendChild(x); });
   pun.onclick = () => { autoOn(m); engine.param('sat', 'punish', engine.param('sat', 'punish') ? 0 : 1); sync(); };
-  mid.append(st, knob(m, pp('drive'), 170), pun); sync(); b.append(col('dcol', ['locut', 'hicut', 'tone']), mid, right);
+  mid.append(st, knob(m, pp('drive'), 170), sn, pun); sync(); b.append(col('dcol', ['locut', 'hicut', 'tone']), mid, right);
   view = mountViz(right, 'sat'); right.appendChild(col('drow', ['out', 'mix'])); }
 
 /* ---- Display level bergulir (Compressor / Limiter) ---- */
@@ -539,7 +552,7 @@ function mountViz(host, id) {
   const transfer = () => { const S = Math.max(120, Math.min(H - 40, W * .7)), x0 = (W - S) / 2 - 18, y0 = (H - S) / 2; grid(x0, y0, S, S, 6);
     c.setLineDash([4, 4]); c.strokeStyle = '#3a3a42'; c.beginPath(); c.moveTo(x0, y0 + S); c.lineTo(x0 + S, y0); c.stroke(); c.setLineDash([]); c.beginPath();
     for (let i = 0; i <= S; i++) { let y;
-      if (id === 'sat') y = y0 + S / 2 - CURVES[v('style')](clamp((i / S * 2 - 1) * dB(v('drive') + (v('punish') ? 20 : 0)), -1, 1)) * S / 2;
+      if (id === 'sat') y = y0 + S / 2 - CURVES[v('style')](clamp((i / S * 2 - 1) * dB(v('drive') + (v('punish') ? 20 : 0) + SENS[v('sens')]), -RNG[v('style')], RNG[v('style')])) * S / 2;
       else { const x = i / S * 60 - 60; let o; if (id === 'comp') { const t = v('thr'), r = v('ratio'), k = Math.max(v('knee'), .01); o = 2 * (x - t) < -k ? x : 2 * (x - t) > k ? t + (x - t) / r : x + (1 / r - 1) * Math.pow(x - t + k / 2, 2) / (2 * k); o += v('mk'); } else o = Math.min(x + v('drive'), v('ceil')); y = y0 + S - (clamp(o, -60, 0) + 60) / 60 * S; }
       i ? c.lineTo(x0 + i, y) : c.moveTo(x0 + i, y); }
     glow(); txt('Input', x0 + S / 2, y0 + S + 16); if (id !== 'sat') { const r = engine.reduction(id) || 0, bx = x0 + S + 24; c.fillStyle = '#101013'; c.fillRect(bx, y0, 16, S); c.strokeStyle = '#2a2a30'; c.strokeRect(bx, y0, 16, S);
