@@ -32,7 +32,7 @@ footer{border-top-width:1px;justify-content:space-between;flex-wrap:wrap}
 h1{margin:0;font-size:18px;letter-spacing:.1em;color:var(--gd)}
 .sub{color:var(--dm);font-size:10px;letter-spacing:.18em}
 .tr{display:flex;align-items:center;gap:8px;flex:1;flex-wrap:wrap;justify-content:flex-end}
-.tr input[type=range]{flex:1;min-width:120px;max-width:320px}
+#time{display:inline-block;width:118px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}#play{min-width:64px}#ab{min-width:128px;white-space:nowrap}#abs{display:inline-block;min-width:68px;text-align:left}.tr input[type=range]{flex:1;min-width:120px;max-width:320px}
 button,.btn{font:inherit;color:var(--tx);background:#1e1e23;border:1px solid var(--ln);border-radius:6px;padding:6px 12px;cursor:pointer}
 button:hover,.btn:hover{border-color:var(--gd)}
 button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible,.btn:focus-within{outline:2px solid var(--gd);outline-offset:2px}
@@ -737,18 +737,17 @@ show('eq'); frame();
 <script>
 /* ===== Controller MIDI: Web MIDI, MIDI Learn, beberapa layout ===== */
 (() => {
-const KEY = 'rey-master-midi-v1', LO = 2, HI = 125; /* firmware mengirim nilai bertahap 3, jadi 0-2 dan 125-127 dianggap ujung */
+const KEY = 'rey-master-midi-v2', LO = 2, HI = 125; /* firmware mengirim nilai bertahap 3, jadi 0-2 dan 125-127 dianggap ujung */
 const defMaps = () => { const o = {}; PROC.slice(0, 12).forEach((m, i) => o['c' + (109 + i)] = {t: 'm', m: m.id}); return o; };
+const ACTN = {play: 'Play / Pause', stop: 'Stop', pwr: 'ON/OFF modul', byp: 'Bypass (A/B)', dl: 'Download hasil'}, ACTF = {play: '#play', stop: '#stop', pwr: '.pwr', byp: '#ab', dl: '#dl'};
+const cp = v => v.t === 'm' ? {t: 'm', m: v.m} : v.t === 'a' ? {t: 'a', a: v.a} : v.t === 'v' ? {t: 'v'} : v.t === 'b' ? {t: 'b', m: v.m, l: v.l.slice(0, 40), n: +v.n || 0} : {t: 'k', m: v.m, p: v.p};
 const clean = d => {
-  if (!d || !Array.isArray(d.layouts) || !d.layouts.length) return null;
-  const ok = (k, v) => /^[cn]\d{1,3}$/.test(k) && v && ((v.t === 'm' && M[v.m]) || (v.t === 'k' && M[v.m] && M[v.m].p && M[v.m].p.some(p => p.k === v.p)));
-  const L = d.layouts.slice(0, 3).map((l, i) => { const maps = {}; const src = (l && l.maps) || {};
-    Object.keys(src).forEach(k => { const v = src[k]; if (ok(k, v)) maps[k] = v.t === 'm' ? {t: 'm', m: v.m} : {t: 'k', m: v.m, p: v.p}; });
-    return {name: String((l && l.name) || 'Layout ' + (i + 1)).slice(0, 24), maps}; });
-  while (L.length < 3) L.push({name: 'Layout ' + (L.length + 1), maps: defMaps()});
-  return {active: Math.min(Math.max(+d.active || 0, 0), 2), layouts: L}; };
-const load = () => { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return null; } };
-let S = load() || clean({active: 0, layouts: [0, 1, 2].map(i => ({name: 'Layout ' + (i + 1), maps: defMaps()}))});
+  if (!d || !Array.isArray(d.layouts) || d.layouts.length < 2) return null;
+  const ok = (k, v) => /^[cn]\d{1,3}$/.test(k) && v && ((v.t === 'm' && M[v.m]) || (v.t === 'a' && ACTN[v.a]) || v.t === 'v' || (v.t === 'b' && typeof v.l === 'string' && (v.m === '_loud' || M[v.m])) || (v.t === 'k' && M[v.m] && M[v.m].p && M[v.m].p.some(p => p.k === v.p)));
+  const l2 = d.layouts[1] || {}, src = l2.maps || {}, maps = {}; Object.keys(src).forEach(k => { if (ok(k, src[k])) maps[k] = cp(src[k]); });
+  return {active: +d.active === 1 ? 1 : 0, layouts: [{name: 'REY MASTER SUITE', maps: {}}, {name: String(l2.name || 'Layout 2').slice(0, 24), maps}]}; };
+const load = () => { try { const a = localStorage.getItem(KEY); if (a) return clean(JSON.parse(a)); const o = JSON.parse(localStorage.getItem('rey-master-midi-v1')); return o ? clean({active: 0, layouts: [{}, o.layouts[o.active]]}) : null; } catch (e) { return null; } };
+let S = load() || clean({active: 0, layouts: [{}, {name: 'Layout 2', maps: {}}]});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const LY = () => S.layouts[S.active], MP = () => LY().maps;
 let access = null, inputs = [], learn = null, lastTxt = 'belum ada pesan', pk = {}, warned = false, seen2 = false, status = '';
@@ -757,8 +756,8 @@ const lbl = k => { const n = +k.slice(1); if (k[0] === 'n') return 'Note ' + n; 
   if ((n >= 103 && n <= 107) || (n >= 109 && n <= 120)) return 'T' + String(n - 101).padStart(2, '0'); return 'CC ' + n; };
 const full = k => (k[0] === 'n' ? 'Note ' : 'CC ') + k.slice(1);
 const pOf = v => M[v.m].p.find(x => x.k === v.p);
-const tname = v => v.t === 'm' ? 'Buka modul: ' + M[v.m].n : M[v.m].n + ' · ' + pOf(v).l;
-const tkey = v => v.t === 'm' ? 'm:' + v.m : 'k:' + v.m + ':' + v.p;
+const tname = v => v.t === 'b' ? 'Tombol ' + (v.m === '_loud' ? 'Loudness' : M[v.m].n) + ' · ' + v.l : v.t === 'a' ? 'Tombol: ' + ACTN[v.a] : v.t === 'v' ? 'Volume audio' : v.t === 'm' ? 'Buka modul: ' + M[v.m].n : M[v.m].n + ' · ' + pOf(v).l;
+const tkey = v => v.t === 'b' ? 'b:' + v.m + ':' + v.l + ':' + v.n : v.t === 'a' ? 'a:' + v.a : v.t === 'v' ? 'v' : v.t === 'm' ? 'm:' + v.m : 'k:' + v.m + ':' + v.p;
 
 /* ---- Toast ---- */
 let tt = 0; const toast = (t, ms = 2600) => { const e = $q('#mtoast'); e.textContent = t; e.style.display = 'block'; clearTimeout(tt); if (ms) tt = setTimeout(() => e.style.display = 'none', ms); };
@@ -777,7 +776,8 @@ window.midiMark = () => {
 function assign(key, v) { const mp = MP(); Object.keys(mp).forEach(k => { if (k === key || tkey(mp[k]) === tkey(v)) delete mp[k]; }); mp[key] = v; delete pk[key]; save(); midiMark(); panel(); }
 function unassignT(v) { const mp = MP(); Object.keys(mp).forEach(k => { if (tkey(mp[k]) === tkey(v)) { delete mp[k]; delete pk[k]; } }); save(); midiMark(); panel(); }
 function startLearn(v) { if (!access) { toast('Aktifkan MIDI dulu lewat tombol MIDI di atas.'); openPanel(); return; }
-  learn = {v}; midiMark(); toast(v.t === 'm' ? 'Hubungkan «' + M[v.m].n + '»: tekan satu tombol di controller. Esc untuk batal.' : 'Hubungkan «' + M[v.m].n + ' · ' + pOf(v).l + '»: putar satu knob di controller. Esc untuk batal.', 0); }
+  const sw = S.active === 0; if (sw) { S.active = 1; pk = {}; save(); panel(); }
+  learn = {v}; midiMark(); toast((sw ? 'Pindah ke Layout 2. ' : '') + 'Hubungkan «' + tname(v) + '»: ' + (v.t === 'm' || v.t === 'a' || v.t === 'b' ? 'tekan satu tombol' : 'putar satu knob') + ' di controller. Esc untuk batal.', 0); }
 function endLearn() { learn = null; midiMark(); }
 
 /* ---- Pesan MIDI masuk ---- */
@@ -790,11 +790,15 @@ function onMsg(e) {
   if (ty === 0xB0) { key = 'c' + a; val = b; } else if (ty === 0x90 && b > 0) { key = 'n' + a; val = b; } else return;
   lastTxt = lbl(key) + ' (' + full(key) + ') = ' + val; const lt = $q('#mlast'); if (lt) lt.textContent = lastTxt;
   if (key[0] === 'c' && a >= 97 && a <= 102) seen2 = true;
+  if (S.active === 0) { defMsg(key, val, a); return; }
   if (learn) { const v = learn.v;
-    if (v.t === 'k' && key[0] !== 'c') return; if (v.t === 'm' && !(val > 0)) return;
+    if ((v.t === 'k' || v.t === 'v') && key[0] !== 'c') return; if ((v.t === 'm' || v.t === 'a' || v.t === 'b') && !(val > 0)) return;
     learn = null; assign(key, v); toast('Tersambung: ' + lbl(key) + ' → ' + tname(v)); return; }
   const v = MP()[key];
   if (!v) { if (key[0] === 'c' && a >= 91 && a <= 96 && !seen2 && !warned) { warned = true; toast('Knob terbaca di CC 91-96: controller sepertinya di Mode 1 (LED PB12). Tekan T07 untuk Mode 2; di Mode 1 tombol dikirim sebagai keyboard.', 7000); } return; }
+  if (v.t === 'a') { if (val > 0) act(v.a); return; }
+  if (v.t === 'b') { if (val > 0) clickB(v); return; }
+  if (v.t === 'v') { volMsg(key, val); return; }
   if (v.t === 'm') { if (val > 0 && cur !== v.m) show(v.m); return; }
   const m = M[v.m], p = pOf(v), fr = clamp((val - LO) / (HI - LO), 0, 1), cf = (engine.param(m.id, p.k) - p.a) / (p.b - p.a), s = pk[key] || (pk[key] = {on: false, prev: null, applied: null});
   if (s.on && s.applied !== null && Math.abs(cf - s.applied) > .03) s.on = false; /* knob di layar digeser dengan mouse: tunggu knob fisik menyusul */
@@ -802,9 +806,35 @@ function onMsg(e) {
   s.prev = fr; if (s.on) { setP(m, p, fr); s.applied = fr; }
   const bd = document.querySelector('.kn[data-mid="' + m.id + ':' + p.k + '"] .mmk'); if (bd) bd.classList.toggle('wait', !s.on); }
 
+/* ---- Layout REY MASTER SUITE (terkunci): T02-T06 transport, T08-T19 modul, K1 volume, K2-K6 mengikuti modul yang terbuka ---- */
+const bl = (root, l) => [...root.querySelectorAll('button')].filter(b => !b.classList.contains('pwr') && b.textContent.trim().slice(0, 40) === l);
+function clickB(v) { if (v.m !== '_loud' && cur !== v.m) show(v.m); const b = bl(v.m === '_loud' ? $q('#lpan') : $q('#main'), v.l)[v.n]; if (b) b.click(); }
+const act = a => { const b = $q(ACTF[a]); if (b) b.click(); };
+const KM = {deess: ['amount', 'freq', 'rel'], comp: ['thr', 'ratio', 'atk', 'rel', 'mk'], sat: ['hicut', 'tone', 'drive', 'out', 'mix'], air: ['pres', 'air', 'trim'], chorus: ['rate', 'depth', 'fb', 'mix'], imager: ['width', 'bass'], delay: ['time', 'fb', 'tone', 'wob', 'mix'], reverb: ['pre', 'decay', 'damp', 'lowcut', 'mix'], lim: ['ceil', 'drive', 'rel']};
+const kmap = id => id === 'gate' ? (M.gate.v.mode ? ['reduce', 'sens'] : ['thr', 'range', 'atk', 'rel']) : id === 'mb' ? ['t', 'r', 'g'].map(p => p + mbSel) : KM[id] || [];
+const DK = {103: 'play', 104: 'stop', 105: 'pwr', 106: 'byp', 107: 'dl'};
+let sig = '';
+function pick(key, fr, cf, f) { const s = pk[key] || (pk[key] = {on: false, prev: null, applied: null});
+  if (s.on && s.applied !== null && Math.abs(cf - s.applied) > .03) s.on = false;
+  if (!s.on && (Math.abs(fr - cf) <= .04 || (s.prev !== null && (s.prev - cf) * (fr - cf) <= 0))) s.on = true;
+  s.prev = fr; if (s.on) { f(fr); s.applied = fr; } }
+function volMsg(key, val) { const el = $q('#vol'); pick(key, clamp((val - LO) / (HI - LO), 0, 1), el.value / 100, f => { el.value = Math.round(f * 100); el.dispatchEvent(new Event('input')); }); }
+function defMsg(key, val, a) {
+  if (key[0] !== 'c') return;
+  if (a >= 91 && a <= 96 && !seen2 && !warned) { warned = true; toast('Knob terbaca di CC 91-96: controller sepertinya di Mode 1 (LED PB12). Tekan T07 untuk Mode 2.', 7000); return; }
+  const g = cur + '|' + mbSel + '|' + M.gate.v.mode; if (g !== sig) { sig = g; pk = {}; }
+  if (DK[a]) { if (val > 0) act(DK[a]); return; }
+  if (a >= 109 && a <= 120) { const m = PROC[a - 109]; if (m && val > 0 && cur !== m.id) show(m.id); return; }
+  if (a === 97) { volMsg('d|vol', val); return; }
+  const m = M[cur], k = m && m.p && kmap(m.id)[a - 98], p = k && m.p.find(q => q.k === k);
+  if (a >= 98 && a <= 102 && p) pick('d|' + m.id + '|' + p.k, clamp((val - LO) / (HI - LO), 0, 1), (engine.param(m.id, p.k) - p.a) / (p.b - p.a), f => setP(m, p, f)); }
+
 /* ---- Menu klik kanan / tekan lama ---- */
 const ctx = $q('#mctx'); let ctxV = null;
-function targetOf(el) { const kn = el.closest && el.closest('.kn[data-mid]'); if (kn) { const [m, p] = kn.dataset.mid.split(':'); return {t: 'k', m, p}; }
+function targetOf(el) { const ab = el.closest && el.closest('#play,#stop,#dl,#ab,.pwr'); if (ab) return {t: 'a', a: ab.classList.contains('pwr') ? 'pwr' : ab.id === 'ab' ? 'byp' : ab.id};
+  if (el.closest && el.closest('label:has(#vol)')) return {t: 'v'};
+  const bt = el.closest && el.closest('#main button, #lpan button'); if (bt) { const root = bt.closest('#lpan') || $q('#main'), l = bt.textContent.trim().slice(0, 40); return {t: 'b', m: root.id === 'lpan' ? '_loud' : cur, l, n: bl(root, l).indexOf(bt)}; }
+  const kn = el.closest && el.closest('.kn[data-mid]'); if (kn) { const [m, p] = kn.dataset.mid.split(':'); return {t: 'k', m, p}; }
   const si = el.closest && el.closest('.si'); if (si && M[si.dataset.id]) return {t: 'm', m: si.dataset.id}; return null; }
 function openCtx(v, x, y) { ctxV = v; const mapped = Object.keys(MP()).some(k => tkey(MP()[k]) === tkey(v));
   ctx.innerHTML = '<button data-a="l">Hubungkan ke MIDI</button>' + (mapped ? '<button data-a="u">Lepas sambungan</button>' : '');
@@ -828,9 +858,9 @@ function panel() { if (P.style.display !== 'block') return;
    '<div class="st2" id="mst">' + esc(status || (access ? (inputs.length ? 'Terhubung: ' + inputs.map(i => i.name).join(', ') : 'MIDI aktif, belum ada perangkat. Colok controller-mu.') : 'MIDI belum diaktifkan.')) + '</div>' +
    (access ? '' : '<div class="r"><button class="pri" data-a="on">Aktifkan MIDI</button></div>') +
    '<div class="nt2">Pesan terakhir: <span id="mlast">' + esc(lastTxt) + '</span></div>' +
-   '<div class="r"><label style="gap:6px;align-items:center">Layout <select id="mly">' + S.layouts.map((l, i) => '<option value="' + i + '"' + (i === S.active ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('') + '</select></label><button data-a="ren">Ganti nama</button></div>' +
-   '<h3 style="margin-top:12px">SAMBUNGAN (' + Object.keys(MP()).length + ')</h3>' + (rows || '<div class="nt2">Belum ada. Klik kanan knob atau nama modul di daftar samping, lalu pilih Hubungkan ke MIDI.</div>') +
-   '<div class="r"><button data-a="def">Isi 12 tombol modul</button><button data-a="clr">Hapus layout ini</button></div>' +
+   '<div class="r"><label style="gap:6px;align-items:center">Layout <select id="mly">' + S.layouts.map((l, i) => '<option value="' + i + '"' + (i === S.active ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('') + '</select></label>' + (S.active ? '<button data-a="ren">Ganti nama</button>' : '') + '</div>' +
+   '<h3 style="margin-top:12px">SAMBUNGAN' + (S.active ? ' (' + Object.keys(MP()).length + ')' : '') + '</h3>' + (S.active === 0 ? '<div class="nt2">Layout ini terkunci. T02 Play/Pause, T03 Stop, T04 ON/OFF, T05 Bypass, T06 Download, T08-T19 buka modul 01-12, K1 Volume. K2-K6 mengikuti modul yang terbuka (Multiband: band yang dipilih). Untuk mengatur sendiri, pilih Layout 2.</div>' : rows || '<div class="nt2">Belum ada. Klik kanan knob atau nama modul di daftar samping, lalu pilih Hubungkan ke MIDI.</div>') +
+   (S.active ? '<div class="r"><button data-a="def">Isi 12 tombol modul</button><button data-a="clr">Hapus layout ini</button></div>' : '') +
    '<div class="r"><button data-a="exp">Ekspor</button><label class="btn" style="display:inline-flex;gap:0">Impor<input id="mimp" type="file" accept=".json,application/json"></label></div>' +
    '<div class="nt2">Klik kanan knob atau modul untuk menghubungkan (di layar sentuh: tekan lama). Sambungan tersimpan otomatis di browser ini. Tombol CC 109-120 membuka modul EQ sampai Loudness. Controller dipakai di Mode 2 (LED PB13).</div>';
   const imp = $q('#mimp'); imp.onchange = () => { const f = imp.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { let d = null; try { d = clean(JSON.parse(r.result)); } catch (e) {}
@@ -838,6 +868,7 @@ function panel() { if (P.style.display !== 'block') return;
 P.onclick = e => { const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.del) { delete MP()[b.dataset.del]; delete pk[b.dataset.del]; save(); midiMark(); panel(); return; }
   const a = b.dataset.a;
+  if (S.active === 0 && (a === 'ren' || a === 'def' || a === 'clr')) return;
   if (a === 'on') initMidi(true);
   else if (a === 'ren') { const n = prompt('Nama layout:', LY().name); if (n && n.trim()) { LY().name = n.trim().slice(0, 24); save(); panel(); } }
   else if (a === 'def') { Object.assign(MP(), defMaps()); pk = {}; save(); midiMark(); panel(); toast('12 tombol modul terisi (CC 109-120).'); }
