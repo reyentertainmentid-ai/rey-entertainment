@@ -24,7 +24,7 @@
 :root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#0b0b0d;--pn:#141417;--ln:#2a2a30;--gd:#d9a93f;--gl:#f0c05a;--tx:#ebe8e0;--dm:#a7a398}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
-.app{height:100dvh;display:grid;grid-template-columns:210px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+.app{height:100dvh;display:grid;grid-template-columns:210px minmax(0,1fr) 232px;grid-template-rows:auto minmax(0,1fr) auto}
 header,footer{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:10px 16px;border-color:var(--ln);border-style:solid;border-width:0}
 header{border-bottom-width:1px;flex-wrap:wrap}
 footer{border-top-width:1px;justify-content:space-between;flex-wrap:wrap}
@@ -112,6 +112,13 @@ canvas.vz{min-height:200px}
 .styles{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .styles button.on,.punish.on{background:#3a2e12;border-color:var(--gd);color:var(--gl)}
 .punish{padding:8px 28px;font-weight:700;letter-spacing:.14em}
+aside{padding:14px 12px;overflow:auto;border-left:1px solid var(--ln);background:#0e0e11;display:flex;flex-direction:column;gap:10px;min-height:0}
+#lpan .mh{margin-bottom:0}#lpan .styles{justify-content:flex-start;gap:5px}#lpan .styles button{font-size:10px;padding:4px 7px}
+#lpan .lts{grid-template-columns:1fr 1fr;gap:8px}#lpan .lt{padding:8px 10px}#lpan .lt b{font-size:24px}#lpan .lt:first-child{grid-column:1/-1}#lpan .lt:first-child b{font-size:34px}
+#lpan canvas.vz{flex:none;min-height:0;height:118px}#lpan .lt small{font-size:9px;letter-spacing:.05em;white-space:nowrap}#lpan .lt:first-child b{font-size:30px}#lpan .lt{padding:6px 10px}aside{gap:8px}
+@media(min-width:821px) and (max-width:1100px){.app{grid-template-columns:180px minmax(0,1fr) 200px}#lpan .lt b{font-size:20px}}
+@media(max-width:820px){aside{border-left:0;border-top:1px solid var(--ln)}}
+#ab b{font-weight:700;letter-spacing:.06em;margin-left:4px;color:var(--gl)}#ab.on{background:#3a2e12;border-color:var(--gd);color:var(--gl)}#ab.on b{color:#fff}#ab.on::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--gd);box-shadow:0 0 6px var(--gd);margin-right:7px}
 @media(max-width:820px){.lts{grid-template-columns:1fr 1fr}.mbs{grid-template-columns:1fr 1fr}.mb.row,.dec{flex-direction:column}.kp.col{flex-direction:row;flex-wrap:wrap}.app{height:auto;min-height:100dvh;grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto}nav{display:flex;gap:6px;align-items:center;border-right:0;border-bottom:1px solid var(--ln);padding:8px}.sl{display:none}.si{width:auto;white-space:nowrap}.eqw{min-height:300px}}
 .mmk{display:inline-block;font-size:9px;letter-spacing:.06em;color:var(--gd);border:1px solid #5a4818;border-radius:9px;padding:0 6px;background:#17120a;line-height:15px}
 .kn .mmk{display:block;width:max-content;margin:2px auto 0}.si .mmk{margin:0 0 0 auto;padding:0 4px;font-size:8.5px;flex:none}.si .dot{margin-left:6px}.si>span:nth-child(2){white-space:nowrap}.mmk.wait{opacity:.55;border-style:dashed}
@@ -130,6 +137,29 @@ canvas.vz{min-height:200px}
 .rey-home svg{width:18px;height:18px;display:block}
 .rey-home:hover{border-color:#f4d67e}
 .rey-home:focus-visible{outline:3px solid #f4d67e;outline-offset:2px}
+/* footer ringkas: satu baris */
+footer{padding:5px 14px;gap:12px}
+footer>div{display:flex;align-items:center;gap:8px;min-width:0}
+footer small{white-space:nowrap;font-size:9.5px}
+footer .mid{text-align:left;flex:1}
+footer #fn{display:block;min-width:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+footer #st{flex:1;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+footer .mo{min-width:0;gap:10px}
+footer .mo label{justify-content:flex-start;align-items:center;gap:6px;white-space:nowrap}
+footer .mo output{min-width:46px;text-align:right}
+footer .bar{width:80px;height:6px;margin:0}
+@media(max-width:820px){footer{flex-wrap:wrap}footer #st{white-space:normal}}
+/* grup tombol pilihan (Knee, Low Cut) */
+.kn.kg{width:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
+.kn.kg .kl{margin:0 4px 0 0}
+.kg button{padding:4px 10px;font-size:11px}
+.kg button.on{background:#3a2e12;border-color:var(--gd);color:var(--gl)}
+.kn.kg.v{width:112px}.kg.v .kl{width:100%;margin:0 0 2px;text-align:center}.kg.v button{padding:3px 7px}
+/* tab band Multiband */
+.mbtabs{display:flex;gap:6px;flex-wrap:wrap}
+.mbtabs button{flex:1;min-width:90px;letter-spacing:.12em;font-size:11px;border-top:3px solid var(--c)}
+.mbtabs button.on{background:#2a2110;border-color:var(--c);color:var(--gl)}
+.mbs.one{grid-template-columns:1fr}.mbs.one .mbk{gap:26px;padding:6px 0}
 </style>
 <link rel="icon" type="image/png" sizes="64x64" href="data:image/png;base64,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">
 </head>
@@ -145,12 +175,14 @@ canvas.vz{min-height:200px}
     <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posisi lagu">
     <span id="time">0:00 / 0:00</span>
     <label style="gap:6px;align-items:center">Vol<input id="vol" type="range" min="0" max="100" value="80" style="width:70px"></label>
+    <button id="ab" title="Bandingkan dengan sumber asli (tombol B). B = hasil olahan, A = sumber asli" aria-pressed="false">A/B <b id="abs">B · HASIL</b></button><label style="gap:6px;align-items:center" title="Menyamakan loudness sumber asli dengan hasil olahan agar perbandingannya adil"><input id="abm" type="checkbox" checked>Samakan level</label>
     <button id="midiBtn" title="Controller MIDI (MIDI Learn)" aria-haspopup="dialog">MIDI<i class="md"></i></button>
     <button id="dl" class="pri">Download hasil</button>
   </div>
 </header>
 <nav id="side"></nav>
 <main id="main"></main>
+<aside id="lpan" aria-label="Loudness"></aside>
 <footer>
   <div><small>CURRENT AUDIO</small><b id="fn">Belum ada audio</b></div>
   <div class="mid"><small>DSP ENGINE <b id="es">STANDBY</b></small><div id="st">Muat audio (atau tarik file ke halaman), nyalakan modul, lalu Download hasil.</div></div>
@@ -265,7 +297,7 @@ function build(c) { const ws = {}, head = G(c); let tail = head;
 /* ---- Live audio ---- */
 const ctx = new (window.AudioContext || window.webkitAudioContext)();
 const vol = G(ctx, .8), an = ctx.createAnalyser(); an.fftSize = 4096; an.smoothingTimeConstant = .8; an.minDecibels = -90; an.maxDecibels = -10;
-const live = build(ctx); live.tail.connect(vol); live.tail.connect(an); vol.connect(ctx.destination);
+const live = build(ctx); live.tail.connect(an); vol.connect(ctx.destination); /* tail -> vol disambung lewat blok A/B di bawah */
 let buf = null, src = null, t0 = 0, off = 0, playing = false, base = 'audio', dragSeek = false;
 const pos = () => playing ? off + ctx.currentTime - t0 : off;
 const fmtT = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -285,6 +317,25 @@ $('#stop').onclick = () => buf && stop();
 $('#seek').oninput = () => dragSeek = true;
 $('#seek').onchange = () => { if (buf) { const w = playing; if (w) halt(); off = clamp($('#seek').value / 1000 * buf.duration, 0, buf.duration - .01); if (w) play(); } dragSeek = false; };
 $('#vol').oninput = e => vol.gain.value = e.target.value / 100;
+
+/* ---- Bypass A/B: bandingkan hasil olahan (B) dengan sumber asli (A) ----
+   Modul tetap berjalan dan status ON/OFF-nya tidak berubah; hanya jalur dengar yang berpindah (crossfade ~20 ms).
+   Download hasil tidak terpengaruh. Level A disamakan dengan B lewat rata-rata RMS yang dibekukan saat A aktif. */
+const abW = G(ctx, 1), abD = G(ctx, 0), abS = G(ctx), abL = G(ctx), anH = ctx.createAnalyser(), anT = ctx.createAnalyser();
+live.tail.connect(abW); live.head.connect(abD); abW.connect(abS); abD.connect(abS); abS.connect(abL); abL.connect(vol);
+anH.fftSize = anT.fftSize = 2048; live.head.connect(anH); live.tail.connect(anT);
+const ab = {on: false, match: true, pd: 0, pw: 0}, abBuf = new Float32Array(2048);
+const abRms = a => { a.getFloatTimeDomainData(abBuf); let q = 0; for (const v of abBuf) q += v * v; return q / abBuf.length; };
+setInterval(() => { if (!playing || ab.on) return; const d = abRms(anH), w = abRms(anT);
+  if (d > 1e-9 && w > 1e-9) { ab.pd += (d - ab.pd) * .06; ab.pw += (w - ab.pw) * .06; } }, 100);
+function setAB(v) { ab.on = !!v; const t = ctx.currentTime; let c = 1, db = 0;
+  if (ab.on && ab.match && ab.pd > 1e-9 && ab.pw > 1e-9) { c = clamp(Math.sqrt(ab.pw / ab.pd), .25, 4); db = 20 * Math.log10(c); }
+  abW.gain.setTargetAtTime(ab.on ? 0 : 1, t, .012); abD.gain.setTargetAtTime(ab.on ? 1 : 0, t, .012); abL.gain.setTargetAtTime(c, t, .03);
+  const b = $('#ab'); b.classList.toggle('on', ab.on); b.setAttribute('aria-pressed', ab.on); $('#abs').textContent = ab.on ? 'A · ASLI' : 'B · HASIL';
+  msg(ab.on ? 'A/B: mendengar SUMBER ASLI' + (db ? ' (level disamakan ' + (db > 0 ? '+' : '') + db.toFixed(1) + ' dB)' : '') : 'A/B: mendengar HASIL olahan'); }
+$('#ab').onclick = () => setAB(!ab.on);
+$('#abm').onchange = e => { ab.match = e.target.checked; if (ab.on) setAB(true); };
+addEventListener('keydown', e => { if ((e.key === 'b' || e.key === 'B') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.matches && e.target.matches('input[type=text],input[type=number],input[type=search],select,textarea,[contenteditable]'))) { e.preventDefault(); setAB(!ab.on); } });
 
 /* ---- Download hasil (render offline) ---- */
 function wavBytes(b) { const n = b.length, d = new DataView(new ArrayBuffer(44 + n * 4)), w = (o, s) => [...s].forEach((x, i) => d.setUint8(o + i, x.charCodeAt(0)));
@@ -336,32 +387,23 @@ const fmtF = f => f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 1 : 2).replace(/\.
 const fmtV = (p, v) => ((p.b - p.a) >= 50 ? Math.round(v) : (p.b - p.a) >= 5 ? v.toFixed(1) : v.toFixed(2)) + p.u;
 const NOTE = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const noteOf = f => { const n = Math.round(69 + 12 * Math.log2(f / 440)); return NOTE[(n % 12 + 12) % 12] + (Math.floor(n / 12) - 1); };
-let cur = 'overview', view = null;
+let cur = 'eq', view = null;
 const side = $('#side'), main = $('#main');
 
 /* ---- Panel kiri (tab) ---- */
 const lab = t => { const d = document.createElement('div'); d.className = 'sl'; d.textContent = t; return d; };
 const sb = (id, no, name, soon) => { const b = document.createElement('button'); b.className = 'si' + (soon ? ' soon' : ''); b.dataset.id = id;
   b.innerHTML = '<span class="sn">' + no + '</span><span>' + name + '</span><i class="dot"></i>'; b.onclick = () => show(id); return b; };
-side.append(lab('OVERVIEW'), sb('overview', '--', 'Signal chain'), sb('gate', '--', 'Noise / Gate'), lab('PROCESSING'));
-/* Noise / Gate dipindah ke grup Overview hanya di daftar samping; urutan rantai audio (MODS) tidak berubah. */
-const PROC = MODS.filter(m => m.id !== 'gate');
+side.append(lab('PROCESSING'));
+const PROC = MODS.filter(m => !m.meter); /* Loudness tampil permanen di kolom kanan, bukan di daftar ini; Noise / Gate = 01 ... Limiter = 12 */
 PROC.forEach((m, i) => side.appendChild(sb(m.id, String(i + 1).padStart(2, '0'), m.n, m.soon)));
 const refreshSide = () => side.querySelectorAll('.si').forEach(b => { const m = M[b.dataset.id]; b.classList.toggle('sel', b.dataset.id === cur); $('.dot', b).classList.toggle('on', !!(m && m.on)); });
-function show(id) { if (view && view.off) view.off(); view = null; cur = id; main.innerHTML = ''; main.classList.remove('moff'); id === 'overview' ? overview() : modPanel(M[id]); refreshSide(); main.scrollTop = 0; if (typeof midiMark === 'function') midiMark(); }
+function show(id) { if (view && view.off) view.off(); view = null; cur = id; main.innerHTML = ''; main.classList.remove('moff'); modPanel(M[id]); refreshSide(); main.scrollTop = 0; if (typeof midiMark === 'function') midiMark(); }
 function autoOn(m) { if (m.on) return; engine.on(m.id, true); const b = $('.pwr'); if (b) { b.textContent = 'ON'; b.classList.add('on'); } main.classList.remove('moff'); refreshSide(); }
-function toggler(b, m) { const r = () => { b.textContent = m.on ? 'ON' : 'OFF'; b.classList.toggle('on', m.on); main.classList.toggle('moff', cur !== 'overview' && !m.on); refreshSide(); }; b.onclick = () => { engine.on(m.id, !m.on); r(); }; r(); }
+function toggler(b, m) { const r = () => { b.textContent = m.on ? 'ON' : 'OFF'; b.classList.toggle('on', m.on); main.classList.toggle('moff', !m.on); refreshSide(); }; b.onclick = () => { engine.on(m.id, !m.on); r(); }; r(); }
 function hdr(m) { const h = document.createElement('div'); h.className = 'mh';
-  h.innerHTML = '<div><small>MODULE ' + (m.id === 'gate' ? '--' : String(PROC.indexOf(m) + 1).padStart(2, '0')) + '</small><h2>' + m.n + '</h2></div>' + (m.meter || m.soon ? '' : '<button class="pwr"></button>');
+  h.innerHTML = '<div><small>MODULE ' + String(PROC.indexOf(m) + 1).padStart(2, '0') + '</small><h2>' + m.n + '</h2></div>' + (m.meter || m.soon ? '' : '<button class="pwr"></button>');
   const b = $('.pwr', h); if (b) toggler(b, m); return h; }
-
-function overview() {
-  main.innerHTML = '<div class="mh"><div><small>SIGNAL CHAIN</small><h2>Overview</h2></div></div><p class="hint" style="margin:0 0 12px">Audio diproses berurutan dari 1 ke 13. Klik nama modul untuk membukanya.</p>';
-  const g = document.createElement('div'); g.className = 'ov';
-  MODS.forEach((m, i) => { const t = document.createElement('div'); t.className = 'tile' + (m.soon ? ' soon' : '');
-    t.innerHTML = '<span class="no">' + (i + 1) + '</span><a>' + m.n + '</a>' + (m.soon || m.meter ? '' : '<button class="pw"></button>');
-    $('a', t).onclick = () => show(m.id); const b = $('.pw', t); if (b) toggler(b, m); g.appendChild(t); });
-  main.appendChild(g); }
 
 function modPanel(m) {
   main.appendChild(hdr(m)); const b = document.createElement('div'); b.className = 'mb'; main.appendChild(b);
@@ -373,7 +415,8 @@ function modPanel(m) {
   if (MODES[m.id]) { modePanel(b, m); return; }
   if (m.id === 'deess') { deessPanel(b, m); return; }
   if (m.id === 'mb') { mbPanel(b, m); return; }
-  const k = document.createElement('div'); k.className = 'kp'; m.p.forEach((p, i) => k.appendChild(knob(m, p, m.id === 'air' ? (i < 2 ? 120 : 84) : m.id === 'imager' ? 130 : 72)));
+  const k = document.createElement('div'); k.className = 'kp'; m.p.filter(p => !(m.id === 'comp' && p.k === 'knee')).forEach(p => k.appendChild(knob(m, p, m.id === 'air' ? 120 : m.id === 'imager' ? 130 : 72)));
+  if (m.id === 'comp') { const st = document.createElement('div'); st.className = 'styles'; st.appendChild(choice(m, m.p.find(p => p.k === 'knee'), 'Knee', [['SOFT', 20], ['MEDIUM', 6], ['HARD', 0]])); b.appendChild(st); }
   if (m.id === 'lim') { b.classList.add('row'); k.classList.add('col'); b.appendChild(k); view = mountLevels(b, m.id); }
   else { view = (m.id === 'comp' || m.id === 'gate') ? mountLevels(b, m.id) : m.id === 'imager' ? mountScope(b, m.id) : mountViz(b, m.id); b.appendChild(k); } }
 
@@ -385,7 +428,7 @@ function modePanel(b, m) {
 
 function satPanel(b, m) {
   b.classList.add('dec'); const pp = k => m.p.find(p => p.k === k);
-  const col = (cls, ks) => { const d = document.createElement('div'); d.className = cls; ks.forEach(k => d.appendChild(knob(m, pp(k)))); return d; };
+  const col = (cls, ks) => { const d = document.createElement('div'); d.className = cls; ks.forEach(k => d.appendChild(k === 'locut' ? choice(m, pp(k), 'Low Cut (Hz)', [['OFF', 20], ['40', 40], ['80', 80], ['120', 120], ['200', 200]], 'v') : knob(m, pp(k)))); return d; };
   const mid = document.createElement('div'), st = document.createElement('div'), sn = document.createElement('div'), pun = document.createElement('button'), right = document.createElement('div');
   mid.className = 'dmid'; st.className = 'styles'; sn.className = 'styles'; pun.className = 'punish'; pun.textContent = 'PUNISH'; right.className = 'dr';
   const sync = () => { [...st.children].forEach((x, i) => x.classList.toggle('on', i === engine.param('sat', 'style'))); [...sn.children].forEach((x, i) => x.classList.toggle('on', i === engine.param('sat', 'sens'))); pun.classList.toggle('on', !!engine.param('sat', 'punish')); };
@@ -439,7 +482,7 @@ function deessPanel(b, m) {
   const sync = () => lst.classList.toggle('on', !!engine.param('deess', 'listen'));
   [['MALE', 5000], ['FEMALE', 7500]].forEach(([n, f]) => { const x = document.createElement('button'); x.textContent = n; x.onclick = () => { autoOn(m); engine.param('deess', 'freq', f); kf.refresh(); }; top.appendChild(x); });
   lst.textContent = 'LISTEN'; lst.onclick = () => { autoOn(m); engine.param('deess', 'listen', engine.param('deess', 'listen') ? 0 : 1); sync(); }; top.appendChild(lst); sync();
-  b.appendChild(top); view = mountDeess(b, () => kf.refresh()); const k = document.createElement('div'); k.className = 'kp'; k.append(knob(m, pp('amount'), 150), kf, knob(m, pp('rel'), 110)); b.appendChild(k); }
+  b.appendChild(top); view = mountDeess(b, () => kf.refresh()); const k = document.createElement('div'); k.className = 'kp'; k.append(knob(m, pp('amount'), 110), kf, knob(m, pp('rel'), 110)); b.appendChild(k); }
 
 const MBC = ['#4fd3e8', '#5fd38a', '#e8b84b', '#f06b9a'], MBN = ['LOW', 'LOW-MID', 'HIGH-MID', 'HIGH'];
 function mountMb(host) {
@@ -455,10 +498,14 @@ function mountMb(host) {
       c.fillStyle = MBC[k]; c.fillRect(mid - bw / 2, 0, bw, clamp(-gr[k] / 18, 0, 1) * H * .7); c.textAlign = 'center'; c.fillText(MBN[k], mid, 14); c.fillText('GR ' + gr[k].toFixed(1) + ' dB', mid, 28); }
     c.strokeStyle = '#ebe8e0'; c.lineWidth = 2; f.forEach(v => { const x = sfx(v, W); c.beginPath(); c.moveTo(x, 36); c.lineTo(x, H); c.stroke(); c.fillStyle = '#ebe8e0'; c.textAlign = 'center'; c.fillText(fmtF(v), x, 48); }); }};
 }
+let mbSel = 0;
 function mbPanel(b, m) {
-  view = mountMb(b); const g = document.createElement('div'); g.className = 'mbs';
-  [0, 1, 2, 3].forEach(k => { const d = document.createElement('div'), r = document.createElement('div'); d.className = 'mbc'; d.style.setProperty('--c', MBC[k]); d.innerHTML = '<div class="mbt">' + MBN[k] + '</div>'; r.className = 'mbk';
-    ['t', 'r', 'g'].forEach(p => r.appendChild(knob(m, m.p.find(q => q.k === p + k), 64))); d.appendChild(r); g.appendChild(d); }); b.appendChild(g); }
+  view = mountMb(b); const tabs = document.createElement('div'), g = document.createElement('div'); tabs.className = 'mbtabs'; g.className = 'mbs one';
+  const draw = () => { [...tabs.children].forEach((x, k) => { x.classList.toggle('on', k === mbSel); x.setAttribute('aria-pressed', k === mbSel); });
+    g.innerHTML = ''; const k = mbSel, d = document.createElement('div'), r = document.createElement('div'); d.className = 'mbc'; d.style.setProperty('--c', MBC[k]); d.innerHTML = '<div class="mbt">' + MBN[k] + '</div>'; r.className = 'mbk';
+    ['t', 'r', 'g'].forEach(p => r.appendChild(knob(m, m.p.find(q => q.k === p + k), 92))); d.appendChild(r); g.appendChild(d); if (typeof midiMark === 'function') midiMark(); };
+  MBN.forEach((n, k) => { const x = document.createElement('button'); x.textContent = n; x.style.setProperty('--c', MBC[k]); x.onclick = () => { mbSel = k; draw(); }; tabs.appendChild(x); });
+  b.append(tabs, g); draw(); }
 
 function mountScope(host, id) {
   const cv = document.createElement('canvas'); cv.className = 'vz'; host.appendChild(cv); const c = cv.getContext('2d'), z = fit(cv, c); let corr = 0;
@@ -532,8 +579,15 @@ function mountLoud(host, tiles) {
     const line = (a, col, w) => { const n = a.length; if (n < 2) return; c.beginPath(); let on = false; for (let x = 0; x < W; x++) { const v = a[Math.min(n - 1, Math.floor(x / W * n))]; if (!isFinite(v)) { on = false; continue; } on ? c.lineTo(x, Y(v)) : c.moveTo(x, Y(v)); on = true; } c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
     line(lk.mom, 'rgba(150,185,220,.75)', 1); line(lk.st, '#f0c05a', 2);
     c.setLineDash([6, 4]); c.strokeStyle = '#4fd3e8'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, Y(lk.target)); c.lineTo(W, Y(lk.target)); c.stroke(); c.setLineDash([]);
-    c.fillStyle = '#4fd3e8'; c.textAlign = 'right'; c.fillText('Target ' + lk.target + ' LUFS', W - 6, Y(lk.target) - 5); c.fillStyle = '#a7a398'; c.fillText(lk.E.length ? 'Durasi ' + fmtT(lk.E.length / 10) + '  |  abu = momentary, emas = short-term' : 'Putar audio dari awal untuk mulai mengukur', W - 6, 14); }};
+    c.fillStyle = '#4fd3e8'; c.textAlign = 'right'; c.fillText('Target ' + lk.target + ' LUFS', W - 6, Y(lk.target) - 5); c.fillStyle = '#a7a398'; c.fillText(W < 300 ? (lk.E.length ? 'Durasi ' + fmtT(lk.E.length / 10) : 'Putar dari awal') : (lk.E.length ? 'Durasi ' + fmtT(lk.E.length / 10) + '  |  abu = momentary, emas = short-term' : 'Putar audio dari awal untuk mulai mengukur'), W - 6, 14); }};
 }
+
+/* ---- Grup tombol pilihan (dipakai Knee dan Low Cut). Tetap bertanda .kn[data-mid] agar MIDI Learn dan refresh MIDI sama seperti knob ---- */
+function choice(m, p, label, opts, cls) {
+  const d = document.createElement('div'); d.className = 'kn kg' + (cls ? ' ' + cls : ''); d.dataset.mid = m.id + ':' + p.k; d.innerHTML = '<div class="kl">' + label + '</div>';
+  const bs = opts.map(([t, v]) => { const x = document.createElement('button'); x.textContent = t; x.onclick = () => { autoOn(m); engine.param(m.id, p.k, v); d.refresh(); }; d.appendChild(x); return x; });
+  d.refresh = () => { const cv = engine.param(m.id, p.k); let bi = 0; opts.forEach(([, v], i) => { if (Math.abs(v - cv) < Math.abs(opts[bi][1] - cv)) bi = i; }); bs.forEach((x, i) => { x.classList.toggle('on', i === bi); x.setAttribute('aria-pressed', i === bi); }); };
+  d.refresh(); return d; }
 
 /* ---- Knob putar ---- */
 function knob(m, p, size = 72) {
@@ -660,10 +714,21 @@ function frame() {
   if (buf) { const p = pos(); if (!dragSeek) $('#seek').value = p / buf.duration * 1000; $('#time').textContent = fmtT(dragSeek ? $('#seek').value / 1000 * buf.duration : p) + ' / ' + fmtT(buf.duration); }
   $('#fn').textContent = buf ? base : 'Belum ada audio'; $('#es').textContent = playing ? 'PLAYING' : 'STANDBY'; $('#es').classList.toggle('live', playing);
   if (view) view.draw();
+  lview.draw();
   const l = engine.levels(); pkH = Math.max(l.pk, pkH * .95); const p = lvl(pkH), r = lvl(l.rms), w = x => clamp((x + 60) / 60, 0, 1) * 100 + '%';
   document.querySelectorAll('.pkt').forEach(e => e.textContent = isFinite(p) ? p.toFixed(1) + ' dB' : '-inf'); document.querySelectorAll('.rmt').forEach(e => e.textContent = isFinite(r) ? r.toFixed(1) + ' dB' : '-inf');
   document.querySelectorAll('.pkb').forEach(e => { e.style.width = w(p); e.classList.toggle('clip', p > -.1); }); document.querySelectorAll('.rmb').forEach(e => e.style.width = w(r));
   requestAnimationFrame(frame); }
+
+/* ---- Kolom kanan: Loudness selalu terlihat ---- */
+function loudDock(host) {
+  host.innerHTML = '<div class="mh"><div><small>MASTER METER</small><h2>Loudness</h2></div></div>';
+  const bar = document.createElement('div'), tiles = document.createElement('div'); bar.className = 'styles'; tiles.className = 'lts';
+  tiles.innerHTML = [['INTEGRATED', 'LUFS'], ['SHORT-TERM', 'LUFS'], ['MOMENTARY', 'LUFS'], ['LOUDNESS RANGE', 'LU'], ['TRUE PEAK', 'dBTP']].map(n => '<div class="lt"><small>' + n[0] + '</small><b>-inf</b><span>' + n[1] + '</span></div>').join('');
+  const sync = () => [...bar.children].forEach(x => x.dataset.t && x.classList.toggle('on', +x.dataset.t === lk.target));
+  [[-14, 'STREAMING -14'], [-16, 'PODCAST -16'], [-23, 'BROADCAST -23']].forEach(([t, n]) => { const x = document.createElement('button'); x.textContent = n; x.dataset.t = t; x.onclick = () => { lk.target = t; sync(); }; bar.appendChild(x); });
+  const r = document.createElement('button'); r.textContent = 'RESET'; r.onclick = lkReset; bar.appendChild(r); sync(); host.append(tiles, bar); return mountLoud(host, tiles); }
+const lview = loudDock($('#lpan'));
 show('eq'); frame();
 </script>
 <div id="mpanel" role="dialog" aria-label="Controller MIDI"></div>
