@@ -752,7 +752,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const LY = () => S.layouts[S.active], MP = () => LY().maps;
 let access = null, inputs = [], learn = null, lastTxt = 'belum ada pesan', pk = {}, warned = false, seen2 = false, status = '';
 const $q = s => document.querySelector(s), esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const lbl = k => { const n = +k.slice(1); if (k[0] === 'n') return 'Note ' + n; if (n >= 97 && n <= 102) return 'K' + (n - 96); if (n >= 91 && n <= 96) return 'K' + (n - 90) + ' (M1)';
+const lbl = k => { const n = +k.slice(1); if (k[0] === 'n') return 'Note ' + n; if (n >= 20 && n <= 25) return 'K' + (n - 19); if (n >= 91 && n <= 96) return 'K' + (n - 90) + ' (M1)';
   if ((n >= 103 && n <= 107) || (n >= 109 && n <= 120)) return 'T' + String(n - 101).padStart(2, '0'); return 'CC ' + n; };
 const full = k => (k[0] === 'n' ? 'Note ' : 'CC ') + k.slice(1);
 const pOf = v => M[v.m].p.find(x => x.k === v.p);
@@ -789,7 +789,7 @@ function onMsg(e) {
   const d = e.data; if (!d || d.length < 2) return; const ty = d[0] & 0xF0, a = d[1], b = d.length > 2 ? d[2] : 0; let key, val;
   if (ty === 0xB0) { key = 'c' + a; val = b; } else if (ty === 0x90 && b > 0) { key = 'n' + a; val = b; } else return;
   lastTxt = lbl(key) + ' (' + full(key) + ') = ' + val; const lt = $q('#mlast'); if (lt) lt.textContent = lastTxt;
-  if (key[0] === 'c' && a >= 97 && a <= 102) seen2 = true;
+  if (key[0] === 'c' && a >= 20 && a <= 25) seen2 = true;
   if (S.active === 0) { defMsg(key, val, a); return; }
   if (learn) { const v = learn.v;
     if ((v.t === 'k' || v.t === 'v') && key[0] !== 'c') return; if ((v.t === 'm' || v.t === 'a' || v.t === 'b') && !(val > 0)) return;
@@ -825,9 +825,9 @@ function defMsg(key, val, a) {
   const g = cur + '|' + mbSel + '|' + M.gate.v.mode; if (g !== sig) { sig = g; pk = {}; }
   if (DK[a]) { if (val > 0) act(DK[a]); return; }
   if (a >= 109 && a <= 120) { const m = PROC[a - 109]; if (m && val > 0 && cur !== m.id) show(m.id); return; }
-  if (a === 97) { volMsg('d|vol', val); return; }
-  const m = M[cur], k = m && m.p && kmap(m.id)[a - 98], p = k && m.p.find(q => q.k === k);
-  if (a >= 98 && a <= 102 && p) pick('d|' + m.id + '|' + p.k, clamp((val - LO) / (HI - LO), 0, 1), (engine.param(m.id, p.k) - p.a) / (p.b - p.a), f => setP(m, p, f)); }
+  if (a === 20) { volMsg('d|vol', val); return; }
+  const m = M[cur], k = m && m.p && kmap(m.id)[a - 21], p = k && m.p.find(q => q.k === k);
+  if (a >= 21 && a <= 25 && p) pick('d|' + m.id + '|' + p.k, clamp((val - LO) / (HI - LO), 0, 1), (engine.param(m.id, p.k) - p.a) / (p.b - p.a), f => setP(m, p, f)); }
 
 /* ---- Menu klik kanan / tekan lama ---- */
 const ctx = $q('#mctx'); let ctxV = null;
