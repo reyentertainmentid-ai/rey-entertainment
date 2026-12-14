@@ -1,0 +1,58 @@
+#pragma once
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <atomic>
+#include <array>
+#include "Params.h"
+#include "Dsp.h"
+
+class ReyProcessor : public juce::AudioProcessor
+{
+public:
+    ReyProcessor();
+    ~ReyProcessor() override = default;
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout&) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return "REY Master Suite"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+
+    juce::AudioProcessorValueTreeState apvts;
+
+    /* data meter untuk UI (diisi audio thread, dibaca editor) */
+    struct Meters
+    {
+        std::atomic<float> inPk {0}, outPk {0}, outRmsSq {0};
+        std::atomic<float> compIn {0}, compOut {0}, compGr {0}, limIn {0}, limOut {0}, limGr {0};
+    } meters;
+    static constexpr int ringSize = 16384;
+    std::array<float, ringSize> ring {};
+    std::atomic<int> ringPos {0};
+    std::atomic<double> sampleRateAtomic {48000.0};
+
+private:
+    float raw (const char* id) const { return apvts.getRawParameterValue (id)->load(); }
+    static void maxTo (std::atomic<float>& a, float v) { float o = a.load(); while (v > o && ! a.compare_exchange_weak (o, v)) {} }
+    static void minTo (std::atomic<float>& a, float v) { float o = a.load(); while (v < o && ! a.compare_exchange_weak (o, v)) {} }
+
+    rey::Biquad eq[8];
+    float eqCache[8][4] {};
+    rey::Compressor comp;
+    rey::Limiter lim;
+    std::vector<float> scratchR;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ReyProcessor)
+};

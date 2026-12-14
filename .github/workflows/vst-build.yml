@@ -1,0 +1,26 @@
+name: Build REY Master Suite VST3
+
+# Hanya berjalan kalau isi folder plugin berubah (atau dijalankan manual), jadi tidak mengganggu situs/aplikasi lain.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'REY Master Suite VST/**'
+      - '.github/workflows/vst-build.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        working-directory: REY Master Suite VST
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+      - name: Build
+        working-directory: REY Master Suite VST
+        run: cmake --build build --config Release --target REYMasterSuite_VST3 --parallel
+      - name: Upload plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: REY-Master-Suite-VST3
+          path: REY Master Suite VST/build/REYMasterSuite_artefacts/Release/VST3
