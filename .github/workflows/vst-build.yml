@@ -13,9 +13,12 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install WebView2 (NuGet)
+        shell: pwsh
+        run: nuget install Microsoft.Web.WebView2 -Version 1.0.1901.177 -OutputDirectory "$env:GITHUB_WORKSPACE\nuget"
       - name: Configure
         working-directory: REY Master Suite VST
-        run: cmake -B build -A x64
+        run: cmake -B build -A x64 "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=${{ github.workspace }}\nuget"
       - name: Build
         working-directory: REY Master Suite VST
         run: cmake --build build --config Release --target REYMasterSuite_VST3 --parallel
