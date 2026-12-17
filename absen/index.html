@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Absen REY">
+<meta name="theme-color" content="#0a0a0c">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Absen REY</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:#0a0a0c;color:#eee;font-family:-apple-system,Helvetica,Arial,sans-serif;overflow:hidden}
+#app{height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 6px env(safe-area-inset-bottom) 6px}
+header{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 4px;flex:none}
+.nav{width:40px;height:34px;border:1px solid #d9a93b;background:#15130c;color:#d9a93b;border-radius:9px;font-size:18px}
+.ttl{text-align:center;line-height:1.1}
+#yr{font-size:26px;font-weight:700;color:#d9a93b;letter-spacing:1px}
+#sum{font-size:11px;color:#bbb;margin-top:2px}
+#sum b{font-weight:700}
+.g{color:#3ccf6a}.b{color:#4d8dff}
+#year{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:4px 5px;padding-bottom:4px}
+@media (orientation:landscape){#year{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr)}}
+.mo{display:flex;flex-direction:column;min-height:0;border:1px solid #2a2418;border-radius:6px;padding:2px 2px 1px;background:#0f0e0a}
+.mn{font-size:10px;font-weight:700;color:#d9a93b;text-align:center;padding:1px 0 2px;letter-spacing:.5px}
+.wk,.dg{display:grid;grid-template-columns:repeat(7,1fr)}
+.wk span{font-size:6px;color:#777;text-align:center}
+.dg{flex:1;min-height:0;grid-auto-rows:1fr}
+.d{display:flex;flex-direction:column;align-items:center;justify-content:center;margin:.5px;border-radius:3px;font-size:8.5px;line-height:1;color:#ddd;min-height:0;overflow:hidden}
+.d i{font-style:normal;font-size:5.5px;margin-top:1px;opacity:.95}
+.d.sun{color:#e86b6b}
+.d.m{background:#1f9d4a;color:#fff}
+.d.l{background:#2a62d6;color:#fff}
+.d.t{outline:1.5px solid #d9a93b;outline-offset:-1.5px;font-weight:700}
+.big .d{font-size:15px;margin:2px;border-radius:7px}.big .d i{font-size:10px;margin-top:3px}
+#sheet{position:fixed;left:0;right:0;bottom:0;background:#15130c;border-top:2px solid #d9a93b;border-radius:16px 16px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .2s;z-index:5}
+#sheet.on{transform:none}
+#shade{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:4}
+#shade.on{display:block}
+#sd{font-size:17px;font-weight:700;color:#d9a93b;margin-bottom:10px}
+.row{display:flex;gap:8px;margin-bottom:10px}
+.btn{flex:1;height:46px;border-radius:11px;border:2px solid #444;background:#1c1a12;color:#eee;font-size:15px;font-weight:600}
+.btn.m{border-color:#1f9d4a}.btn.l{border-color:#2a62d6}.btn.x{border-color:#a33}
+.btn.m.on{background:#1f9d4a}.btn.l.on{background:#2a62d6}
+#tm{flex:1;height:46px;border-radius:11px;border:2px solid #d9a93b;background:#0a0a0c;color:#fff;font-size:20px;text-align:center;-webkit-user-select:auto;user-select:auto}
+.lbl{font-size:12px;color:#999;margin:2px 0 6px}
+#mv{position:fixed;inset:0;background:#0a0a0c;z-index:3;display:none;flex-direction:column;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
+#mv.on{display:flex}
+#mv .mn{font-size:22px;padding:10px 0}
+#mv .wk span{font-size:12px;padding:4px 0}
+#mv .big{flex:1;display:flex;flex-direction:column;min-height:0;margin-bottom:6px}
+#mv .dg{flex:1}
+#tools{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;z-index:6;align-items:center;justify-content:center}
+#tools.on{display:flex}
+#tools div{background:#15130c;border:2px solid #d9a93b;border-radius:14px;padding:16px;width:290px}
+#tools .btn{display:block;width:100%;margin-bottom:9px}
+#tools small{color:#999;font-size:11px;line-height:1.4;display:block;margin-top:2px}
+</style></head><body>
+<div id="app">
+ <header>
+  <button class="nav" id="prev">◀</button>
+  <div class="ttl"><div id="yr"></div><div id="sum"></div></div>
+  <button class="nav" id="next">▶</button>
+ </header>
+ <div id="year"></div>
+</div>
+<div id="mv"><div class="mn" id="mvt"></div><div class="big"><div class="wk" id="mvw"></div><div class="dg" id="mvd"></div></div><button class="btn" id="mvx" style="flex:none;margin-bottom:8px">Tutup</button></div>
+<div id="shade"></div>
+<div id="sheet">
+ <div id="sd"></div>
+ <div class="row"><button class="btn m" id="bm">✔ Masuk</button><button class="btn l" id="bl">Libur</button></div>
+ <div class="lbl">Jam masuk</div>
+ <div class="row"><input type="time" id="tm"></div>
+ <div class="row"><button class="btn x" id="bx">Hapus tanda</button><button class="btn" id="bc">Tutup</button></div>
+</div>
+<div id="tools"><div>
+ <button class="btn" id="exp">Simpan cadangan (salin data)</button>
+ <button class="btn" id="imp">Pulihkan dari cadangan</button>
+ <button class="btn" id="tx">Tutup</button>
+ <small>Data tersimpan di HP ini (Safari/aplikasi). Simpan cadangan sesekali lalu tempel ke Catatan.</small>
+</div></div>
+<script>
+(function(){
+var KEY='rey_absen_v1',MON=['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER'],HR=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'],DS=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+var data={};try{data=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
+var now=new Date(),yr=now.getFullYear(),sel=null,mvm=null;
+function k(y,m,d){return y+'-'+(m<9?'0':'')+(m+1)+'-'+(d<10?'0':'')+d}
+function short(t){var p=t.split(':');return (+p[0])+'.'+p[1]}
+function monthHTML(y,m,big){
+  var first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),h='',i,td=k(now.getFullYear(),now.getMonth(),now.getDate());
+  for(i=0;i<first;i++)h+='<div></div>';
+  for(i=1;i<=n;i++){var key=k(y,m,i),v=data[key],c='d';
+    if((first+i-1)%7==0)c+=' sun';
+    if(v)c+=' '+v.s; if(key==td)c+=' t';
+    h+='<div class="'+c+'" data-k="'+key+'">'+i+(v&&v.s=='m'&&v.t?'<i>'+(big?v.t:short(v.t))+'</i>':'')+'</div>';}
+  return h}
+function wk(big){var h='';for(var i=0;i<7;i++)h+='<span>'+(big?DS[i]:DS[i].charAt(0))+'</span>';return h}
+function render(){
+  document.getElementById('yr').textContent=yr;
+  var h='',m,mc=0,lc=0,key;
+  for(m=0;m<12;m++)h+='<div class="mo"><div class="mn" data-m="'+m+'">'+MON[m].substr(0,3)+'</div><div class="wk">'+wk(false)+'</div><div class="dg">'+monthHTML(yr,m,false)+'</div></div>';
+  document.getElementById('year').innerHTML=h;
+  for(key in data){if(key.indexOf(yr+'-')==0){if(data[key].s=='m')mc++;else if(data[key].s=='l')lc++}}
+  document.getElementById('sum').innerHTML='<b class="g">'+mc+'</b> masuk · <b class="b">'+lc+'</b> libur';
+  if(mvm!==null)renderMonth()}
+function renderMonth(){
+  document.getElementById('mvt').textContent=MON[mvm]+' '+yr;
+  document.getElementById('mvw').innerHTML=wk(true);
+  document.getElementById('mvd').innerHTML=monthHTML(yr,mvm,true)}
+function openSheet(key){
+  sel=key;var p=key.split('-'),dt=new Date(+p[0],+p[1]-1,+p[2]),v=data[key];
+  document.getElementById('sd').textContent=HR[(dt.getDay()+6)%7]+', '+(+p[2])+' '+MON[+p[1]-1].charAt(0)+MON[+p[1]-1].substr(1).toLowerCase()+' '+p[0];
+  var t=document.getElementById('tm');
+  var cur=new Date();t.value=(v&&v.t)?v.t:(('0'+cur.getHours()).slice(-2)+':'+('0'+cur.getMinutes()).slice(-2));
+  document.getElementById('bm').className='btn m'+(v&&v.s=='m'?' on':'');
+  document.getElementById('bl').className='btn l'+(v&&v.s=='l'?' on':'');
+  document.getElementById('shade').className='on';document.getElementById('sheet').className='on'}
+function closeSheet(){document.getElementById('shade').className='';document.getElementById('sheet').className='';sel=null}
+function mark(s){if(!sel)return;data[sel]=s=='m'?{s:'m',t:document.getElementById('tm').value||'00:00'}:{s:'l'};save();closeSheet();render()}
+document.addEventListener('click',function(e){var t=e.target;
+  while(t&&t!==document){
+    if(t.getAttribute&&t.getAttribute('data-k')){openSheet(t.getAttribute('data-k'));return}
+    if(t.getAttribute&&t.getAttribute('data-m')!==null&&t.className=='mn'&&t.getAttribute('data-m')!==null){mvm=+t.getAttribute('data-m');document.getElementById('mv').className='on';renderMonth();return}
+    t=t.parentNode}});
+document.getElementById('bm').onclick=function(){mark('m')};
+document.getElementById('bl').onclick=function(){mark('l')};
+document.getElementById('bx').onclick=function(){if(sel){delete data[sel];save();closeSheet();render()}};
+document.getElementById('bc').onclick=closeSheet;document.getElementById('shade').onclick=closeSheet;
+document.getElementById('mvx').onclick=function(){mvm=null;document.getElementById('mv').className=''};
+document.getElementById('prev').onclick=function(){yr--;render()};
+document.getElementById('next').onclick=function(){yr++;render()};
+var x0=null,y0=null;
+document.getElementById('year').addEventListener('touchstart',function(e){x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
+document.getElementById('year').addEventListener('touchend',function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){yr+=dx<0?1:-1;render()}},{passive:true});
+document.getElementById('yr').onclick=function(){yr=now.getFullYear();render()};
+var lp;document.getElementById('sum').addEventListener('click',function(){document.getElementById('tools').className='on'});
+document.getElementById('tx').onclick=function(){document.getElementById('tools').className=''};
+document.getElementById('exp').onclick=function(){var s=JSON.stringify(data);try{navigator.clipboard.writeText(s).then(function(){alert('Data disalin. Tempel ke Catatan untuk cadangan.')},function(){prompt('Salin teks ini:',s)})}catch(e){prompt('Salin teks ini:',s)}};
+document.getElementById('imp').onclick=function(){var s=prompt('Tempel data cadangan:');if(!s)return;try{var o=JSON.parse(s);if(typeof o=='object'){data=o;save();render();alert('Data dipulihkan.')}}catch(e){alert('Data tidak valid.')}};
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+})();
+</script></body></html>
