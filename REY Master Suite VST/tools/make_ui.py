@@ -19,7 +19,7 @@ s=s.replace('const M = Object.fromEntries(MODS.map(m => [m.id, m]));\n','const M
 s=s.replace('const M = Object.fromEntries(MODS.map(m => [m.id, m]));\n','',1)
 s=s.replace('/* ---- Jembatan ke plugin','const M = Object.fromEntries(MODS.map(m => [m.id, m]));\n/* ---- Jembatan ke plugin',1)
 # modules
-s=s.replace("MODS.forEach(m => { m.v = {};","const IMPL = ['eq', 'comp', 'lim']; /* modul yang sudah punya mesin C++ */\nMODS.forEach(m => { if (!m.meter && !IMPL.includes(m.id)) m.soon = true; });\nMODS.forEach(m => { m.v = {};",1)
+s=s.replace("MODS.forEach(m => { m.v = {};","const IMPL = ['gate', 'eq', 'comp', 'sat', 'air', 'imager', 'lim']; /* modul yang sudah punya mesin C++ */\nMODS.forEach(m => { if (!m.meter && !IMPL.includes(m.id)) m.soon = true; });\nMODS.forEach(m => { m.v = {};",1)
 s=cut(s,'/* ---- Loudness (ITU-R','function choice(','function loudPanel() {}\n')
 # frame
 s=s.replace("  lkUpdate();\n","",1)

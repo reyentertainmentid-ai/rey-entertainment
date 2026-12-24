@@ -1,6 +1,11 @@
-# REY Master Suite VST3 (tahap 1)
+# REY Master Suite VST3 (tahap 1 + 2)
 
 Plugin VST3 untuk FL Studio (Windows). Tampilannya memakai ulang UI web REY Master Suite (`ui/index.html`), mesin suaranya ditulis ulang di C++ (JUCE).
+
+## Tahap 2 (baru)
+- Noise Gate (mode Gate), Saturation (5 gaya, Punish, oversampling 4x), Air & Presence, Stereo Imager (Width + Mono Bass)
+- Noise Reduction (mode kedua Gate), De-Esser, Multiband, Chorus, Delay, Reverb, Loudness: masih "segera hadir"
+- Saturation dan Air menambah latency tetap 38 sampel (dilaporkan ke FL Studio, waktu tidak bergeser saat ON/OFF)
 
 ## Sudah ada di tahap 1
 - EQ 8 band (Bell, Low/High Shelf, Low/High Cut, Notch), kurva dan analyzer

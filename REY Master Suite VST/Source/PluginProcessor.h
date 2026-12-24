@@ -36,7 +36,7 @@ public:
     struct Meters
     {
         std::atomic<float> inPk {0}, outPk {0}, outRmsSq {0};
-        std::atomic<float> compIn {0}, compOut {0}, compGr {0}, limIn {0}, limOut {0}, limGr {0};
+        std::atomic<float> compIn {0}, compOut {0}, compGr {0}, limIn {0}, limOut {0}, limGr {0}, gateGr {0};
     } meters;
     static constexpr int ringSize = 16384;
     std::array<float, ringSize> ring {};
@@ -50,7 +50,11 @@ private:
 
     rey::Biquad eq[8];
     float eqCache[8][4] {};
+    rey::Gate gate;
     rey::Compressor comp;
+    rey::Saturation sat;
+    rey::Air air;
+    rey::Imager imager;
     rey::Limiter lim;
     std::vector<float> scratchR;
 

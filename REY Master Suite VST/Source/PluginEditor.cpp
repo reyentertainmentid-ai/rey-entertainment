@@ -78,6 +78,7 @@ void ReyEditor::sendMeter()
     o->setProperty ("ci", (double) m.compIn.exchange (0.f)); o->setProperty ("co", (double) m.compOut.exchange (0.f));
     o->setProperty ("li", (double) m.limIn.exchange (0.f));  o->setProperty ("lo", (double) m.limOut.exchange (0.f));
     o->setProperty ("cg", (double) m.compGr.exchange (0.f)); o->setProperty ("lg", (double) m.limGr.exchange (0.f));
+    o->setProperty ("gg", (double) m.gateGr.exchange (0.f));
     o->setProperty ("sr", proc.sampleRateAtomic.load());
     m.inPk.store (0.f);
 

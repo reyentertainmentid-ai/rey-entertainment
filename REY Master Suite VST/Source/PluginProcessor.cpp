@@ -17,12 +17,16 @@ bool ReyProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 void ReyProcessor::prepareToPlay (double sr, int blk)
 {
     sampleRateAtomic = sr;
+    gate.prepare (sr);
     comp.prepare (sr);
+    sat.prepare (sr);
+    air.prepare (sr);
+    imager.prepare (sr);
     lim.prepare (sr);
     for (auto& b : eq) b.reset();
     for (auto& c : eqCache) for (auto& v : c) v = -1e9f;
     scratchR.assign ((size_t) std::max (blk, 1), 0.f);
-    setLatencySamples (lim.latency());
+    setLatencySamples (lim.latency() + 2 * rey::Over4::kLatency); /* sat + air selalu menunda sebesar itu */
 }
 
 void ReyProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer&)
@@ -40,6 +44,15 @@ void ReyProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer
     float inPk = 0;
     for (int i = 0; i < n; ++i) inPk = std::max (inPk, std::max (std::fabs (L[i]), std::fabs (R[i])));
     maxTo (meters.inPk, inPk);
+
+    /* 0. Noise Gate (mode Gate; mode Noise Reduction menyusul) */
+    if (raw ("m_gate") > 0.5f && raw ("gate_mode") < 0.5f)
+    {
+        float gr = 0;
+        gate.process (L, R, n, raw ("gate_thr"), raw ("gate_range"), raw ("gate_atk"), raw ("gate_rel"), gr);
+        minTo (meters.gateGr, gr);
+    }
+    else gate.env = 1.0f;
 
     /* 1. EQ */
     if (raw ("m_eq") > 0.5f)
@@ -62,7 +75,23 @@ void ReyProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer
     }
     else comp.gr = 0;
 
-    /* 3. Limiter (selalu menunda audio sebesar latency, supaya posisi waktu tidak berubah saat ON/OFF) */
+    /* 3. Saturation -> Air -> Stereo Imager (sat & air selalu menunda sama besar, supaya waktu tidak bergeser saat ON/OFF) */
+    if (raw ("m_sat") > 0.5f)
+    {
+        sat.update (raw ("sat_drive"), raw ("sat_locut"), raw ("sat_hicut"), raw ("sat_tone"), raw ("sat_out"), raw ("sat_mix"),
+                    (int) std::lround (raw ("sat_style")), raw ("sat_punish") > 0.5f, (int) std::lround (raw ("sat_sens")));
+        sat.process (L, R, n);
+    }
+    else sat.bypass (L, R, n);
+    if (raw ("m_air") > 0.5f)
+    {
+        air.update (raw ("air_pres"), raw ("air_air"), raw ("air_trim"));
+        air.process (L, R, n);
+    }
+    else air.bypass (L, R, n);
+    if (raw ("m_imager") > 0.5f) imager.process (L, R, n, raw ("imager_width"), raw ("imager_bass"));
+
+    /* 4. Limiter (selalu menunda audio sebesar latency, supaya posisi waktu tidak berubah saat ON/OFF) */
     {
         float ip = 0, op = 0, gr = 0;
         lim.process (L, R, n, raw ("m_lim") > 0.5f, raw ("lim_ceil"), raw ("lim_drive"), raw ("lim_rel"), ip, op, gr);

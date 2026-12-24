@@ -1,4 +1,7 @@
 /* ---- Jembatan ke plugin (C++ / JUCE). Pengganti mesin Web Audio ---- */
+/* kurva saturasi untuk tampilan (sama dengan mesin) */
+const TUBE_K = 1.4, TUBE_B = .16, RNG = [1, 3, 1, 1, 1], SENS = [-6, 0, 6]; /* SENS: Sensitivity SOFT / NORMAL / HIGH = tambahan dB pada input saturasi */ /* RNG: jangkauan input kurva per gaya (TUBE memakai +-3 agar jenuh mulus) */
+const CURVES = [x => Math.tanh(2 * x) / Math.tanh(2), x => (Math.tanh(TUBE_K * (x + TUBE_B)) - Math.tanh(TUBE_K * TUBE_B)) / (TUBE_K * (1 - Math.pow(Math.tanh(TUBE_K * TUBE_B), 2))), x => 1.5 * x - .5 * x * x * x, x => Math.atan(3 * x) / Math.atan(3), x => { const a = Math.abs(x) * 1.4; return Math.sign(x) * (a < .7 ? a : .7 + (1 - Math.exp(-(a - .7) * 8)) * .3); }];
 const ctx = {sampleRate: 48000, currentTime: 0};
 let playing = true, buf = true, base = 'REY Master Suite', dragSeek = false;
 const msg = t => { const e = $('#st'); if (e) e.textContent = t; };
@@ -29,7 +32,7 @@ const engine = {
   band(i, o) { if (o) { Object.assign(EQ[i], o); if ('f' in o) send('eq_f' + i, o.f); if ('g' in o) send('eq_g' + i, o.g); if ('q' in o) send('eq_q' + i, o.q); if ('on' in o) send('eq_o' + i, o.on ? 1 : 0); if ('t' in o) send('eq_t' + i, TYPES.indexOf(o.t)); } return EQ[i]; },
   response(fr, mg, ph, out) { out.fill(1); if (M.eq.on) EQ.forEach(b => { if (b.on) bmag(b, fr, out, true); }); },
   bandResponse(i, fr, mg, ph) { bmag(EQ[i], fr, mg, false); ph.fill(0); },
-  responseOf(id, fr, mg, ph, out) { out.fill(1); },
+  responseOf(id, fr, mg, ph, out) { out.fill(1); if (id === 'air' && M.air.on) { const v = M.air.v; bmag({t: 'peaking', f: 4500, g: v.pres * .4, q: .7}, fr, out, true); bmag({t: 'highshelf', f: 10000, g: v.air * .5, q: 1}, fr, out, true); } },
   reduction(id) { return meter.g[id] || 0; },
   io(id) { return meter.io[id] || {i: 0, o: 0}; },
   nrLevels() { return []; }, bandGR() { return []; }, scope() { return [NOGRAPH, NOGRAPH]; },
@@ -46,7 +49,7 @@ function applyState(s) {
   document.querySelectorAll('.kn').forEach(d => d.refresh && d.refresh()); if (modsChanged) { refreshSide(); show(cur); } }
 function applyMeter(m) {
   meter.pk = m.pk; meter.rms = m.rms; meter.sr = m.sr || 48000; ctx.sampleRate = meter.sr;
-  meter.g.comp = m.cg; meter.g.lim = m.lg; meter.io.comp = {i: m.ci, o: m.co}; meter.io.lim = {i: m.li, o: m.lo};
+  meter.g.gate = m.gg; meter.g.comp = m.cg; meter.g.lim = m.lg; meter.io.comp = {i: m.ci, o: m.co}; meter.io.lim = {i: m.li, o: m.lo};
   if (m.spec) for (let i = 0; i < m.spec.length && i < 1024; i++) meter.spec[i] = m.spec[i]; }
 if (JB) { JB.addEventListener('state', applyState); JB.addEventListener('meter', applyMeter); JB.emitEvent('ready', {}); }
 else { /* tanpa plugin (buka di browser): data meter contoh supaya tampilan bisa dilihat */
