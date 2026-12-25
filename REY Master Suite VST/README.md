@@ -2,7 +2,15 @@
 
 Plugin VST3 untuk FL Studio (Windows). Tampilannya memakai ulang UI web REY Master Suite (`ui/index.html`), mesin suaranya ditulis ulang di C++ (JUCE).
 
-## Tahap 2 (baru)
+## Tahap 3 (baru)
+- De-Esser, Multiband (4 pita, crossover LR4), Chorus (4 mode), Delay (3 mode, tail 6 detik)
+- Sisa "segera hadir": Noise Reduction (mode kedua Gate), Reverb, Loudness
+
+## Controller MIDI
+- Plugin menerima MIDI CC dari host. CC 109-120 membuka modul 01-12, CC 21-25 (K2-K6) mengatur knob modul yang terbuka (sama seperti versi web, termasuk pickup).
+- Di FL Studio: buka pengaturan plugin (ikon roda gigi) -> bagian MIDI -> pilih Input port yang sama dengan port controller Master Suite. Pakai port terpisah dari keyboard biasa.
+
+## Tahap 2
 - Noise Gate (mode Gate), Saturation (5 gaya, Punish, oversampling 4x), Air & Presence, Stereo Imager (Width + Mono Bass)
 - Noise Reduction (mode kedua Gate), De-Esser, Multiband, Chorus, Delay, Reverb, Loudness: masih "segera hadir"
 - Saturation dan Air menambah latency tetap 38 sampel (dilaporkan ke FL Studio, waktu tidak bergeser saat ON/OFF)

@@ -19,7 +19,7 @@ s=s.replace('const M = Object.fromEntries(MODS.map(m => [m.id, m]));\n','const M
 s=s.replace('const M = Object.fromEntries(MODS.map(m => [m.id, m]));\n','',1)
 s=s.replace('/* ---- Jembatan ke plugin','const M = Object.fromEntries(MODS.map(m => [m.id, m]));\n/* ---- Jembatan ke plugin',1)
 # modules
-s=s.replace("MODS.forEach(m => { m.v = {};","const IMPL = ['gate', 'eq', 'comp', 'sat', 'air', 'imager', 'lim']; /* modul yang sudah punya mesin C++ */\nMODS.forEach(m => { if (!m.meter && !IMPL.includes(m.id)) m.soon = true; });\nMODS.forEach(m => { m.v = {};",1)
+s=s.replace("MODS.forEach(m => { m.v = {};","const IMPL = ['gate', 'eq', 'deess', 'comp', 'mb', 'sat', 'air', 'chorus', 'imager', 'delay', 'lim']; /* modul yang sudah punya mesin C++ */\nMODS.forEach(m => { if (!m.meter && !IMPL.includes(m.id)) m.soon = true; });\nMODS.forEach(m => { m.v = {};",1)
 s=cut(s,'/* ---- Loudness (ITU-R','function choice(','function loudPanel() {}\n')
 # frame
 s=s.replace("  lkUpdate();\n","",1)
@@ -31,7 +31,12 @@ s=s.replace('Muat audio (atau tarik file ke halaman), nyalakan modul, lalu Downl
 # midi script + divs
 i=s.index('</script>',s.index('show(\'eq\'); frame();'))+len('</script>')
 j=s.rindex('</body>')
-s=s[:i]+'\n'+s[j:]
+tail=s[i:j]
+# plugin: JANGAN membuka port MIDI lewat browser (port dipegang FL Studio). MIDI datang dari host lewat event 'midi'.
+k0=tail.index("try { if (navigator.permissions && navigator.requestMIDIAccess)"); k1=tail.index("midiMark();",k0)
+tail=tail[:k0]+tail[k1:]
+tail='<button id="midiBtn" hidden><i class="md"></i></button>\n'+tail
+s=s[:i]+'\n'+tail+s[j:]
 s=s.replace('<button id="midiBtn"','<button id="midiBtn" hidden') if 'midiBtn' in s else s
 open(out,'w',encoding='utf-8').write(s)
 print('ok',len(s))

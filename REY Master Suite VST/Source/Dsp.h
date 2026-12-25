@@ -352,4 +352,154 @@ struct Imager
     }
 };
 
+
+/* ===================== TAHAP 3: De-Esser, Multiband, Chorus, Delay ===================== */
+
+/* Crossover Linkwitz-Riley orde 4 (dua Butterworth berurutan), sama dengan versi web */
+struct Xover
+{
+    Biquad l1, l2, h1, h2; float f = -1;
+    void reset() { l1.reset(); l2.reset(); h1.reset(); h2.reset(); f = -1; }
+    void set (float freq, double sr)
+    {
+        if (freq == f) return; f = freq;
+        l1.set (4, freq, 0, -3.0103, sr); l2.set (4, freq, 0, -3.0103, sr); h1.set (3, freq, 0, -3.0103, sr); h2.set (3, freq, 0, -3.0103, sr);
+    }
+    inline void split (int ch, float x, float& lo, float& hi) { lo = l2.process (ch, l1.process (ch, x)); hi = h2.process (ch, h1.process (ch, x)); }
+};
+
+inline float mkupCancel (float t, float r, float k) { (void) t; (void) r; (void) k; return 0.f; } /* kompresor C++ tidak punya makeup otomatis seperti Web Audio */
+
+struct DeEsser
+{
+    double sr = 48000; Xover xo; Compressor comp; std::vector<float> hl, hr;
+    void prepare (double s, int maxBlock) { sr = s; xo.reset(); comp.prepare (s); hl.assign ((size_t) std::max (maxBlock, 1), 0.f); hr = hl; }
+    void process (float* l, float* r, int n, float amountPct, float freq, float relMs, bool listen, float& grMin)
+    {
+        if ((int) hl.size() < n) { hl.resize ((size_t) n); hr.resize ((size_t) n); }
+        xo.set (freq, sr);
+        for (int i = 0; i < n; ++i)
+        {
+            float lo, hi; xo.split (0, l[i], lo, hi); l[i] = lo; hl[(size_t) i] = hi;
+            xo.split (1, r[i], lo, hi); r[i] = lo; hr[(size_t) i] = hi;
+        }
+        const float a = amountPct / 100.f, t = -14.f - a * 34.f, ratio = 4.f + a * 12.f;
+        float ip = 0, op = 0, gr = 0;
+        comp.process (hl.data(), hr.data(), n, t, ratio, 2.f, relMs, 3.f, 0.f, ip, op, gr);
+        grMin = std::min (grMin, gr);
+        for (int i = 0; i < n; ++i)
+        {
+            l[i] = (listen ? 0.f : l[i]) + hl[(size_t) i];
+            r[i] = (listen ? 0.f : r[i]) + hr[(size_t) i];
+        }
+    }
+};
+
+struct Multiband
+{
+    double sr = 48000; Xover x1, x2, x3, a1, a3; Compressor cmp[4]; std::vector<float> bl[4], br[4];
+    void prepare (double s, int maxBlock)
+    {
+        sr = s; x1.reset(); x2.reset(); x3.reset(); a1.reset(); a3.reset();
+        for (int k = 0; k < 4; ++k) { cmp[k].prepare (s); bl[k].assign ((size_t) std::max (maxBlock, 1), 0.f); br[k] = bl[k]; }
+    }
+    /* t,r,g: array 4 nilai; f1<f2<f3 */
+    void process (float* l, float* r, int n, const float* t, const float* rt, const float* g, float f1, float f2, float f3, float* grOut)
+    {
+        if ((int) bl[0].size() < n) for (int k = 0; k < 4; ++k) { bl[k].resize ((size_t) n); br[k].resize ((size_t) n); }
+        x1.set (f1, sr); a1.set (f1, sr); x2.set (f2, sr); x3.set (f3, sr); a3.set (f3, sr);
+        for (int i = 0; i < n; ++i)
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                const float x = ch ? r[i] : l[i];
+                float lo2, hi2, a, b, c, d, u, v;
+                x2.split (ch, x, lo2, hi2);
+                a3.split (ch, lo2, u, v); const float lo2c = u + v;      /* penyelaras fasa untuk jalur bawah */
+                x1.split (ch, lo2c, a, b);
+                a1.split (ch, hi2, u, v); const float hi2c = u + v;      /* penyelaras fasa untuk jalur atas */
+                x3.split (ch, hi2c, c, d);
+                float* B0 = ch ? br[0].data() : bl[0].data(); B0[i] = a;
+                (ch ? br[1] : bl[1])[(size_t) i] = b; (ch ? br[2] : bl[2])[(size_t) i] = c; (ch ? br[3] : bl[3])[(size_t) i] = d;
+            }
+        for (int i = 0; i < n; ++i) { l[i] = 0.f; r[i] = 0.f; }
+        for (int k = 0; k < 4; ++k)
+        {
+            float ip = 0, op = 0, gr = 0;
+            cmp[k].process (bl[k].data(), br[k].data(), n, t[k], rt[k], 10.f, 120.f, 6.f, g[k], ip, op, gr);
+            grOut[k] = std::min (grOut[k], gr);
+            for (int i = 0; i < n; ++i) { l[i] += bl[k][(size_t) i]; r[i] += br[k][(size_t) i]; }
+        }
+    }
+};
+
+struct DLine
+{
+    std::vector<float> b; int w = 0, N = 1;
+    void prepare (int n) { N = std::max (n, 4); b.assign ((size_t) N, 0.f); w = 0; }
+    inline void push (float x) { b[(size_t) w] = x; if (++w >= N) w = 0; }
+    inline float read (float d) const /* d sampel (pecahan) di belakang posisi tulis */
+    {
+        d = std::max (1.f, std::min (d, (float) (N - 2)));
+        float p = (float) w - d; if (p < 0) p += (float) N;
+        const int i0 = (int) p; const float fr = p - (float) i0; const int i1 = i0 + 1 >= N ? 0 : i0 + 1;
+        return b[(size_t) i0] * (1 - fr) + b[(size_t) i1] * fr;
+    }
+};
+
+struct Chorus
+{
+    double sr = 48000; DLine dl[2][3]; float wetPrev[2] {0, 0}; double ph[3] {0, 0, 0};
+    void prepare (double s) { sr = s; for (auto& c : dl) for (auto& d : c) d.prepare ((int) (0.06 * sr)); wetPrev[0] = wetPrev[1] = 0; ph[0] = ph[1] = ph[2] = 0; }
+    void process (float* l, float* r, int n, float rate, float depthMs, float fbPct, float mixPct, int mode)
+    {
+        static const float B[4] = { .018f, .0025f, .015f, .008f };
+        static const float V[4][3] = { {1, 0, 0}, {1, 0, 0}, {.6f, .6f, .6f}, {1, 0, 0} };
+        static const double MUL[3] = { 1.0, 1.13, 0.87 };
+        mode = std::max (0, std::min (3, mode));
+        const float b = B[mode], amp = std::min (depthMs / 1000.f, b * 0.9f), fb = std::min (fbPct / 100.f, 0.85f), mix = mode == 3 ? 1.f : mixPct / 100.f;
+        float* c[2] = { l, r };
+        for (int i = 0; i < n; ++i)
+        {
+            float d[3];
+            for (int k = 0; k < 3; ++k) { d[k] = (float) ((b + std::sin (2 * 3.14159265358979323846 * ph[k]) * amp) * sr); ph[k] += rate * MUL[k] / sr; if (ph[k] >= 1) ph[k] -= 1; }
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                const float x = c[ch][i];
+                for (int k = 0; k < 3; ++k) dl[ch][k].push (x + fb * wetPrev[ch]);
+                float wet = 0; for (int k = 0; k < 3; ++k) wet += V[mode][k] * dl[ch][k].read (d[k]);
+                wetPrev[ch] = wet;
+                c[ch][i] = x * (1 - mix) + wet * mix;
+            }
+        }
+    }
+};
+
+struct Delay
+{
+    double sr = 48000; DLine dl[2]; Biquad lp, hp; float cur = -1; double ph = 0; float cLp = -1, cMode = -1; bool first = true;
+    void prepare (double s) { sr = s; dl[0].prepare ((int) (3.2 * sr)); dl[1].prepare ((int) (3.2 * sr)); lp.reset(); hp.reset(); cur = -1; ph = 0; cLp = -1; first = true; hp.set (3, 100, 0, 1, sr); }
+    void process (float* l, float* r, int n, float timeMs, float fbPct, float tone, float wobPct, float mixPct, int mode)
+    {
+        static const float TM[3] = { .8f, .5f, 1.f }, WR[3] = { .5f, 1.4f, .5f }, WD[3] = { 3.f, 1.5f, 2.f }; static const bool SAT[3] = { true, true, false };
+        mode = std::max (0, std::min (2, mode));
+        const float lpf = tone * TM[mode]; if (lpf != cLp) { cLp = lpf; lp.set (4, lpf, 0, 1, sr); }
+        const float target = timeMs / 1000.f * (float) sr, fb = std::min (fbPct / 100.f, 0.95f), mix = mixPct / 100.f, wob = wobPct / 100.f * WD[mode] / 1000.f * (float) sr;
+        if (first) { cur = target; first = false; }
+        const float sm = (float) (1.0 - std::exp (-1.0 / (0.06 * sr))), inc = (float) (WR[mode] / sr), tn = std::tanh (1.4f);
+        float* c[2] = { l, r };
+        for (int i = 0; i < n; ++i)
+        {
+            cur += (target - cur) * sm; const float d = cur + std::sin (2 * 3.14159265358979323846f * (float) ph) * wob; ph += inc; if (ph >= 1) ph -= 1;
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                const float x = c[ch][i];
+                float w = dl[ch].read (d); w = lp.process (ch, w); w = hp.process (ch, w);
+                if (SAT[mode]) w = std::tanh (1.4f * w) / tn;
+                dl[ch].push (x + fb * w);
+                c[ch][i] = x * (1 - mix) + w * mix;
+            }
+        }
+    }
+};
+
 } // namespace rey

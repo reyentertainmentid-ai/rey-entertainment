@@ -18,7 +18,11 @@ void ReyProcessor::prepareToPlay (double sr, int blk)
 {
     sampleRateAtomic = sr;
     gate.prepare (sr);
+    deess.prepare (sr, blk);
     comp.prepare (sr);
+    mb.prepare (sr, blk);
+    chorus.prepare (sr);
+    delay.prepare (sr);
     sat.prepare (sr);
     air.prepare (sr);
     imager.prepare (sr);
@@ -29,9 +33,19 @@ void ReyProcessor::prepareToPlay (double sr, int blk)
     setLatencySamples (lim.latency() + 2 * rey::Over4::kLatency); /* sat + air selalu menunda sebesar itu */
 }
 
-void ReyProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer&)
+void ReyProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals nd;
+    for (const auto meta : midi) /* hanya Control Change (CC) yang diteruskan ke UI */
+    {
+        const auto m = meta.getMessage();
+        if (m.isController() && midiFifo.getFreeSpace() > 0)
+        {
+            int s1, n1, s2, n2; midiFifo.prepareToWrite (1, s1, n1, s2, n2);
+            if (n1 > 0) { midiQ[(size_t) s1] = { (juce::uint8) (0xB0 | ((m.getChannel() - 1) & 15)), (juce::uint8) m.getControllerNumber(), (juce::uint8) m.getControllerValue() }; midiFifo.finishedWrite (1); }
+        }
+    }
+    midi.clear();
     const int n = buf.getNumSamples(), nch = buf.getNumChannels();
     if (nch < 1 || n < 1) return;
     if ((int) scratchR.size() < n) scratchR.resize ((size_t) n); /* hanya jika host melebihi ukuran blok yang dijanjikan */
@@ -66,6 +80,14 @@ void ReyProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer
             for (int i = 0; i < n; ++i) { L[i] = eq[b].process (0, L[i]); R[i] = eq[b].process (1, R[i]); }
         }
 
+    /* 1b. De-Esser */
+    if (raw ("m_deess") > 0.5f)
+    {
+        float gr = 0;
+        deess.process (L, R, n, raw ("deess_amount"), raw ("deess_freq"), raw ("deess_rel"), raw ("deess_listen") > 0.5f, gr);
+        minTo (meters.deessGr, gr);
+    }
+
     /* 2. Compressor */
     if (raw ("m_comp") > 0.5f)
     {
@@ -74,6 +96,17 @@ void ReyProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer
         maxTo (meters.compIn, ip); maxTo (meters.compOut, op); minTo (meters.compGr, gr);
     }
     else comp.gr = 0;
+
+    /* 2b. Multiband (4 pita) */
+    if (raw ("m_mb") > 0.5f)
+    {
+        float t[4], r4[4], g[4], gr[4] = {0, 0, 0, 0};
+        for (int k = 0; k < 4; ++k)
+        { const auto s = juce::String (k); t[k] = raw (("mb_t" + s).toRawUTF8()); r4[k] = raw (("mb_r" + s).toRawUTF8()); g[k] = raw (("mb_g" + s).toRawUTF8()); }
+        float f1 = raw ("mb_x1"), f2 = std::max (raw ("mb_x2"), f1 * 1.2f), f3 = std::max (raw ("mb_x3"), f2 * 1.2f);
+        mb.process (L, R, n, t, r4, g, f1, f2, f3, gr);
+        for (int k = 0; k < 4; ++k) minTo (meters.mbGr[k], gr[k]);
+    }
 
     /* 3. Saturation -> Air -> Stereo Imager (sat & air selalu menunda sama besar, supaya waktu tidak bergeser saat ON/OFF) */
     if (raw ("m_sat") > 0.5f)
@@ -89,7 +122,12 @@ void ReyProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer
         air.process (L, R, n);
     }
     else air.bypass (L, R, n);
+    if (raw ("m_chorus") > 0.5f)
+        chorus.process (L, R, n, raw ("chorus_rate"), raw ("chorus_depth"), raw ("chorus_fb"), raw ("chorus_mix"), (int) std::lround (raw ("chorus_mode")));
     if (raw ("m_imager") > 0.5f) imager.process (L, R, n, raw ("imager_width"), raw ("imager_bass"));
+
+    if (raw ("m_delay") > 0.5f)
+        delay.process (L, R, n, raw ("delay_time"), raw ("delay_fb"), raw ("delay_tone"), raw ("delay_wob"), raw ("delay_mix"), (int) std::lround (raw ("delay_mode")));
 
     /* 4. Limiter (selalu menunda audio sebesar latency, supaya posisi waktu tidak berubah saat ON/OFF) */
     {

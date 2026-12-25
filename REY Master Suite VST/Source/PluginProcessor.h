@@ -16,12 +16,18 @@ public:
     bool isBusesLayoutSupported (const BusesLayout&) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
+    /* pesan MIDI CC dari host/controller, diteruskan ke UI (audio thread menulis, editor membaca) */
+    struct MidiMsg { juce::uint8 st = 0, d1 = 0, d2 = 0; };
+    static constexpr int midiQSize = 512;
+    std::array<MidiMsg, midiQSize> midiQ {};
+    juce::AbstractFifo midiFifo { midiQSize };
+
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return "REY Master Suite"; }
-    bool acceptsMidi() const override { return false; }
+    bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.0; }
+    double getTailLengthSeconds() const override { return 6.0; } /* ekor delay */
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
@@ -36,7 +42,8 @@ public:
     struct Meters
     {
         std::atomic<float> inPk {0}, outPk {0}, outRmsSq {0};
-        std::atomic<float> compIn {0}, compOut {0}, compGr {0}, limIn {0}, limOut {0}, limGr {0}, gateGr {0};
+        std::atomic<float> compIn {0}, compOut {0}, compGr {0}, limIn {0}, limOut {0}, limGr {0}, gateGr {0}, deessGr {0};
+        std::atomic<float> mbGr[4] {{0}, {0}, {0}, {0}};
     } meters;
     static constexpr int ringSize = 16384;
     std::array<float, ringSize> ring {};
@@ -51,7 +58,11 @@ private:
     rey::Biquad eq[8];
     float eqCache[8][4] {};
     rey::Gate gate;
+    rey::DeEsser deess;
     rey::Compressor comp;
+    rey::Multiband mb;
+    rey::Chorus chorus;
+    rey::Delay delay;
     rey::Saturation sat;
     rey::Air air;
     rey::Imager imager;

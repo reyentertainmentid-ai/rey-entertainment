@@ -189,7 +189,7 @@ const MODS = [
  {id:'lim', n:'Limiter', g:0, p:[P('ceil','Ceiling',-12,0,-1,' dB'),P('drive','Gain',0,12,0,' dB'),P('rel','Release',10,500,100,' ms')]},
  {id:'meter', n:'Loudness', g:0, meter:1}
 ];
-const IMPL = ['gate', 'eq', 'comp', 'sat', 'air', 'imager', 'lim']; /* modul yang sudah punya mesin C++ */
+const IMPL = ['gate', 'eq', 'deess', 'comp', 'mb', 'sat', 'air', 'chorus', 'imager', 'delay', 'lim']; /* modul yang sudah punya mesin C++ */
 MODS.forEach(m => { if (!m.meter && !IMPL.includes(m.id)) m.soon = true; });
 MODS.forEach(m => { m.v = {}; (m.p || []).forEach(p => m.v[p.k] = p.d); m.on = m.id === 'eq'; });
 const SATM = MODS.find(m => m.id === 'sat'); SATM.v.style = 0; SATM.v.punish = 0; SATM.v.sens = 1; ['chorus', 'delay', 'reverb'].forEach(id => MODS.find(m => m.id === id).v.mode = 0);
@@ -235,7 +235,7 @@ const engine = {
   responseOf(id, fr, mg, ph, out) { out.fill(1); if (id === 'air' && M.air.on) { const v = M.air.v; bmag({t: 'peaking', f: 4500, g: v.pres * .4, q: .7}, fr, out, true); bmag({t: 'highshelf', f: 10000, g: v.air * .5, q: 1}, fr, out, true); } },
   reduction(id) { return meter.g[id] || 0; },
   io(id) { return meter.io[id] || {i: 0, o: 0}; },
-  nrLevels() { return []; }, bandGR() { return []; }, scope() { return [NOGRAPH, NOGRAPH]; },
+  nrLevels() { return []; }, bandGR() { return meter.bgr || [0, 0, 0, 0]; }, scope() { return [NOGRAPH, NOGRAPH]; },
   spectrum(a) { a.set(meter.spec.length === a.length ? meter.spec : meter.spec.subarray(0, a.length)); return meter.sr / 2; },
   levels() { return {pk: meter.pk, rms: meter.rms}; }
 };
@@ -249,9 +249,11 @@ function applyState(s) {
   document.querySelectorAll('.kn').forEach(d => d.refresh && d.refresh()); if (modsChanged) { refreshSide(); show(cur); } }
 function applyMeter(m) {
   meter.pk = m.pk; meter.rms = m.rms; meter.sr = m.sr || 48000; ctx.sampleRate = meter.sr;
-  meter.g.gate = m.gg; meter.g.comp = m.cg; meter.g.lim = m.lg; meter.io.comp = {i: m.ci, o: m.co}; meter.io.lim = {i: m.li, o: m.lo};
+  meter.g.gate = m.gg; meter.g.deess = m.dg; meter.bgr = m.bg || [0, 0, 0, 0]; meter.g.comp = m.cg; meter.g.lim = m.lg; meter.io.comp = {i: m.ci, o: m.co}; meter.io.lim = {i: m.li, o: m.lo};
   if (m.spec) for (let i = 0; i < m.spec.length && i < 1024; i++) meter.spec[i] = m.spec[i]; }
-if (JB) { JB.addEventListener('state', applyState); JB.addEventListener('meter', applyMeter); JB.emitEvent('ready', {}); }
+/* MIDI dari host (controller REY): hanya K2-K6 (CC21-25) dan buka modul (CC109-120), diolah oleh kode MIDI web yang sama */
+function applyMidi(list) { if (!window.__midi) return; list.forEach(d => { const a = d[1]; if ((d[0] & 0xF0) === 0xB0 && ((a >= 21 && a <= 25) || (a >= 109 && a <= 120))) { try { window.__midi.onMsg({data: d}); } catch (e) {} } }); }
+if (JB) { JB.addEventListener('midi', applyMidi); JB.addEventListener('state', applyState); JB.addEventListener('meter', applyMeter); JB.emitEvent('ready', {}); }
 else { /* tanpa plugin (buka di browser): data meter contoh supaya tampilan bisa dilihat */
   setInterval(() => { const t = performance.now() / 1000; applyMeter({pk: .5 + .2 * Math.sin(t), rms: .12, sr: 48000, cg: -3 - 2 * Math.sin(t * 2), lg: -1, ci: .5, co: .35, li: .35, lo: .3,
     spec: Array.from({length: 1024}, (_, i) => -30 - 40 * Math.log10(1 + i / 8) + 5 * Math.sin(i / 7 + t))}); }, 50); }
@@ -556,6 +558,166 @@ function frame() {
 /* ---- Kolom kanan: meter loudness (segera hadir di plugin) ---- */
 $('#lpan').innerHTML = '<div class="mh"><div><small>MASTER METER</small><h2>Loudness</h2></div></div><p class="hint">Meter LUFS segera hadir di plugin.</p>'; const lview = {draw() {}};
 show('eq'); frame();
+</script>
+<button id="midiBtn" hidden hidden><i class="md"></i></button>
+
+<div id="mpanel" role="dialog" aria-label="Controller MIDI"></div>
+<div id="mctx" role="menu"></div>
+<div id="mtoast" role="status" aria-live="polite"></div>
+<script>
+/* ===== Controller MIDI: Web MIDI, MIDI Learn, beberapa layout ===== */
+(() => {
+const KEY = 'rey-master-midi-v2', LO = 2, HI = 125; /* firmware mengirim nilai bertahap 3, jadi 0-2 dan 125-127 dianggap ujung */
+const defMaps = () => { const o = {}; PROC.slice(0, 12).forEach((m, i) => o['c' + (109 + i)] = {t: 'm', m: m.id}); return o; };
+const ACTN = {play: 'Play / Pause', stop: 'Stop', pwr: 'ON/OFF modul', byp: 'Bypass (A/B)', dl: 'Download hasil'}, ACTF = {play: '#play', stop: '#stop', pwr: '.pwr', byp: '#ab', dl: '#dl'};
+const cp = v => v.t === 'm' ? {t: 'm', m: v.m} : v.t === 'a' ? {t: 'a', a: v.a} : v.t === 'v' ? {t: 'v'} : v.t === 'b' ? {t: 'b', m: v.m, l: v.l.slice(0, 40), n: +v.n || 0} : {t: 'k', m: v.m, p: v.p};
+const clean = d => {
+  if (!d || !Array.isArray(d.layouts) || d.layouts.length < 2) return null;
+  const ok = (k, v) => /^[cn]\d{1,3}$/.test(k) && v && ((v.t === 'm' && M[v.m]) || (v.t === 'a' && ACTN[v.a]) || v.t === 'v' || (v.t === 'b' && typeof v.l === 'string' && (v.m === '_loud' || M[v.m])) || (v.t === 'k' && M[v.m] && M[v.m].p && M[v.m].p.some(p => p.k === v.p)));
+  const l2 = d.layouts[1] || {}, src = l2.maps || {}, maps = {}; Object.keys(src).forEach(k => { if (ok(k, src[k])) maps[k] = cp(src[k]); });
+  return {active: +d.active === 1 ? 1 : 0, layouts: [{name: 'REY MASTER SUITE', maps: {}}, {name: String(l2.name || 'Layout 2').slice(0, 24), maps}]}; };
+const load = () => { try { const a = localStorage.getItem(KEY); if (a) return clean(JSON.parse(a)); const o = JSON.parse(localStorage.getItem('rey-master-midi-v1')); return o ? clean({active: 0, layouts: [{}, o.layouts[o.active]]}) : null; } catch (e) { return null; } };
+let S = load() || clean({active: 0, layouts: [{}, {name: 'Layout 2', maps: {}}]});
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const LY = () => S.layouts[S.active], MP = () => LY().maps;
+let access = null, inputs = [], learn = null, lastTxt = 'belum ada pesan', pk = {}, warned = false, seen2 = false, status = '';
+const $q = s => document.querySelector(s), esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const lbl = k => { const n = +k.slice(1); if (k[0] === 'n') return 'Note ' + n; if (n >= 20 && n <= 25) return 'K' + (n - 19); if (n >= 91 && n <= 96) return 'K' + (n - 90) + ' (M1)';
+  if ((n >= 103 && n <= 107) || (n >= 109 && n <= 120)) return 'T' + String(n - 101).padStart(2, '0'); return 'CC ' + n; };
+const full = k => (k[0] === 'n' ? 'Note ' : 'CC ') + k.slice(1);
+const pOf = v => M[v.m].p.find(x => x.k === v.p);
+const tname = v => v.t === 'b' ? 'Tombol ' + (v.m === '_loud' ? 'Loudness' : M[v.m].n) + ' · ' + v.l : v.t === 'a' ? 'Tombol: ' + ACTN[v.a] : v.t === 'v' ? 'Volume audio' : v.t === 'm' ? 'Buka modul: ' + M[v.m].n : M[v.m].n + ' · ' + pOf(v).l;
+const tkey = v => v.t === 'b' ? 'b:' + v.m + ':' + v.l + ':' + v.n : v.t === 'a' ? 'a:' + v.a : v.t === 'v' ? 'v' : v.t === 'm' ? 'm:' + v.m : 'k:' + v.m + ':' + v.p;
+
+/* ---- Toast ---- */
+let tt = 0; const toast = (t, ms = 2600) => { const e = $q('#mtoast'); e.textContent = t; e.style.display = 'block'; clearTimeout(tt); if (ms) tt = setTimeout(() => e.style.display = 'none', ms); };
+
+/* ---- Penanda di layar ---- */
+const badge = (k, wait) => { const b = document.createElement('span'); b.className = 'mmk' + (wait ? ' wait' : ''); b.textContent = lbl(k); b.title = full(k) + ' (klik kanan untuk melepas)'; return b; };
+window.midiMark = () => {
+  const byT = {}; Object.keys(MP()).forEach(k => byT[tkey(MP()[k])] = k);
+  document.querySelectorAll('.mmk').forEach(x => x.remove());
+  document.querySelectorAll('.kn[data-mid]').forEach(el => { const k = byT['k:' + el.dataset.mid]; if (k) el.appendChild(badge(k, pk[k] && !pk[k].on)); });
+  document.querySelectorAll('.si').forEach(el => { const k = byT['m:' + el.dataset.id]; if (k) el.insertBefore(badge(k), el.querySelector('.dot')); });
+  document.querySelectorAll('.learning').forEach(x => x.classList.remove('learning'));
+  if (learn) { const el = learn.v.t === 'm' ? document.querySelector('.si[data-id="' + learn.v.m + '"]') : document.querySelector('.kn[data-mid="' + learn.v.m + ':' + learn.v.p + '"]'); if (el) el.classList.add('learning'); } };
+
+/* ---- Hubungkan / lepas ---- */
+function assign(key, v) { const mp = MP(); Object.keys(mp).forEach(k => { if (k === key || tkey(mp[k]) === tkey(v)) delete mp[k]; }); mp[key] = v; delete pk[key]; save(); midiMark(); panel(); }
+function unassignT(v) { const mp = MP(); Object.keys(mp).forEach(k => { if (tkey(mp[k]) === tkey(v)) { delete mp[k]; delete pk[k]; } }); save(); midiMark(); panel(); }
+function startLearn(v) { if (!access) { toast('Aktifkan MIDI dulu lewat tombol MIDI di atas.'); openPanel(); return; }
+  const sw = S.active === 0; if (sw) { S.active = 1; pk = {}; save(); panel(); }
+  learn = {v}; midiMark(); toast((sw ? 'Pindah ke Layout 2. ' : '') + 'Hubungkan «' + tname(v) + '»: ' + (v.t === 'm' || v.t === 'a' || v.t === 'b' ? 'tekan satu tombol' : 'putar satu knob') + ' di controller. Esc untuk batal.', 0); }
+function endLearn() { learn = null; midiMark(); }
+
+/* ---- Pesan MIDI masuk ---- */
+function setP(m, p, f) {
+  if (!m.on) { if (cur === m.id) autoOn(m); else { engine.on(m.id, true); refreshSide(); } }
+  engine.param(m.id, p.k, p.a + clamp(f, 0, 1) * (p.b - p.a));
+  if (cur === m.id) { const el = document.querySelector('.kn[data-mid="' + m.id + ':' + p.k + '"]'); if (el && el.refresh) el.refresh(); } }
+function onMsg(e) {
+  const d = e.data; if (!d || d.length < 2) return; const ty = d[0] & 0xF0, a = d[1], b = d.length > 2 ? d[2] : 0; let key, val;
+  if (ty === 0xB0) { key = 'c' + a; val = b; } else if (ty === 0x90 && b > 0) { key = 'n' + a; val = b; } else return;
+  lastTxt = lbl(key) + ' (' + full(key) + ') = ' + val; const lt = $q('#mlast'); if (lt) lt.textContent = lastTxt;
+  if (key[0] === 'c' && a >= 20 && a <= 25) seen2 = true;
+  if (S.active === 0) { defMsg(key, val, a); return; }
+  if (learn) { const v = learn.v;
+    if ((v.t === 'k' || v.t === 'v') && key[0] !== 'c') return; if ((v.t === 'm' || v.t === 'a' || v.t === 'b') && !(val > 0)) return;
+    learn = null; assign(key, v); toast('Tersambung: ' + lbl(key) + ' → ' + tname(v)); return; }
+  const v = MP()[key];
+  if (!v) { if (key[0] === 'c' && a >= 91 && a <= 96 && !seen2 && !warned) { warned = true; toast('Knob terbaca di CC 91-96: controller sepertinya di Mode 1 (LED PB12). Tekan T07 untuk Mode 2; di Mode 1 tombol dikirim sebagai keyboard.', 7000); } return; }
+  if (v.t === 'a') { if (val > 0) act(v.a); return; }
+  if (v.t === 'b') { if (val > 0) clickB(v); return; }
+  if (v.t === 'v') { volMsg(key, val); return; }
+  if (v.t === 'm') { if (val > 0 && cur !== v.m) show(v.m); return; }
+  const m = M[v.m], p = pOf(v), fr = clamp((val - LO) / (HI - LO), 0, 1), cf = (engine.param(m.id, p.k) - p.a) / (p.b - p.a), s = pk[key] || (pk[key] = {on: false, prev: null, applied: null});
+  if (s.on && s.applied !== null && Math.abs(cf - s.applied) > .03) s.on = false; /* knob di layar digeser dengan mouse: tunggu knob fisik menyusul */
+  if (!s.on && (Math.abs(fr - cf) <= .04 || (s.prev !== null && (s.prev - cf) * (fr - cf) <= 0))) s.on = true;
+  s.prev = fr; if (s.on) { setP(m, p, fr); s.applied = fr; }
+  const bd = document.querySelector('.kn[data-mid="' + m.id + ':' + p.k + '"] .mmk'); if (bd) bd.classList.toggle('wait', !s.on); }
+
+/* ---- Layout REY MASTER SUITE (terkunci): T02-T06 transport, T08-T19 modul, K1 volume, K2-K6 mengikuti modul yang terbuka ---- */
+const bl = (root, l) => [...root.querySelectorAll('button')].filter(b => !b.classList.contains('pwr') && b.textContent.trim().slice(0, 40) === l);
+function clickB(v) { if (v.m !== '_loud' && cur !== v.m) show(v.m); const b = bl(v.m === '_loud' ? $q('#lpan') : $q('#main'), v.l)[v.n]; if (b) b.click(); }
+const act = a => { const b = $q(ACTF[a]); if (b) b.click(); };
+const KM = {deess: ['amount', 'freq', 'rel'], comp: ['thr', 'ratio', 'atk', 'rel', 'mk'], sat: ['hicut', 'tone', 'drive', 'out', 'mix'], air: ['pres', 'air', 'trim'], chorus: ['rate', 'depth', 'fb', 'mix'], imager: ['width', 'bass'], delay: ['time', 'fb', 'tone', 'wob', 'mix'], reverb: ['pre', 'decay', 'damp', 'lowcut', 'mix'], lim: ['ceil', 'drive', 'rel']};
+const kmap = id => id === 'gate' ? (M.gate.v.mode ? ['reduce', 'sens'] : ['thr', 'range', 'atk', 'rel']) : id === 'mb' ? ['t', 'r', 'g'].map(p => p + mbSel) : KM[id] || [];
+const DK = {103: 'play', 104: 'stop', 105: 'pwr', 106: 'byp', 107: 'dl'};
+let sig = '';
+function pick(key, fr, cf, f) { const s = pk[key] || (pk[key] = {on: false, prev: null, applied: null});
+  if (s.on && s.applied !== null && Math.abs(cf - s.applied) > .03) s.on = false;
+  if (!s.on && (Math.abs(fr - cf) <= .04 || (s.prev !== null && (s.prev - cf) * (fr - cf) <= 0))) s.on = true;
+  s.prev = fr; if (s.on) { f(fr); s.applied = fr; } }
+function volMsg(key, val) { const el = $q('#vol'); pick(key, clamp((val - LO) / (HI - LO), 0, 1), el.value / 100, f => { el.value = Math.round(f * 100); el.dispatchEvent(new Event('input')); }); }
+function defMsg(key, val, a) {
+  if (key[0] !== 'c') return;
+  if (a >= 91 && a <= 96 && !seen2 && !warned) { warned = true; toast('Knob terbaca di CC 91-96: controller sepertinya di Mode 1 (LED PB12). Tekan T07 untuk Mode 2.', 7000); return; }
+  const g = cur + '|' + mbSel + '|' + M.gate.v.mode; if (g !== sig) { sig = g; pk = {}; }
+  if (DK[a]) { if (val > 0) act(DK[a]); return; }
+  if (a >= 109 && a <= 120) { const m = PROC[a - 109]; if (m && val > 0 && cur !== m.id) show(m.id); return; }
+  if (a === 20) { volMsg('d|vol', val); return; }
+  const m = M[cur], k = m && m.p && kmap(m.id)[a - 21], p = k && m.p.find(q => q.k === k);
+  if (a >= 21 && a <= 25 && p) pick('d|' + m.id + '|' + p.k, clamp((val - LO) / (HI - LO), 0, 1), (engine.param(m.id, p.k) - p.a) / (p.b - p.a), f => setP(m, p, f)); }
+
+/* ---- Menu klik kanan / tekan lama ---- */
+const ctx = $q('#mctx'); let ctxV = null;
+function targetOf(el) { const ab = el.closest && el.closest('#play,#stop,#dl,#ab,.pwr'); if (ab) return {t: 'a', a: ab.classList.contains('pwr') ? 'pwr' : ab.id === 'ab' ? 'byp' : ab.id};
+  if (el.closest && el.closest('label:has(#vol)')) return {t: 'v'};
+  const bt = el.closest && el.closest('#main button, #lpan button'); if (bt) { const root = bt.closest('#lpan') || $q('#main'), l = bt.textContent.trim().slice(0, 40); return {t: 'b', m: root.id === 'lpan' ? '_loud' : cur, l, n: bl(root, l).indexOf(bt)}; }
+  const kn = el.closest && el.closest('.kn[data-mid]'); if (kn) { const [m, p] = kn.dataset.mid.split(':'); return {t: 'k', m, p}; }
+  const si = el.closest && el.closest('.si'); if (si && M[si.dataset.id]) return {t: 'm', m: si.dataset.id}; return null; }
+function openCtx(v, x, y) { ctxV = v; const mapped = Object.keys(MP()).some(k => tkey(MP()[k]) === tkey(v));
+  ctx.innerHTML = '<button data-a="l">Hubungkan ke MIDI</button>' + (mapped ? '<button data-a="u">Lepas sambungan</button>' : '');
+  ctx.style.display = 'block'; ctx.style.left = Math.min(x, innerWidth - 220) + 'px'; ctx.style.top = Math.min(y, innerHeight - 100) + 'px'; }
+const closeCtx = () => { ctx.style.display = 'none'; };
+ctx.onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = ctxV; closeCtx(); if (b.dataset.a === 'l') startLearn(v); else unassignT(v); };
+document.addEventListener('contextmenu', e => { const v = targetOf(e.target); if (!v) return; e.preventDefault(); openCtx(v, e.clientX, e.clientY); });
+let lpT = 0, lpP = null;
+document.addEventListener('pointerdown', e => { if (!ctx.contains(e.target)) closeCtx(); if (e.pointerType === 'mouse') return; const v = targetOf(e.target); if (!v) return; const x = e.clientX, y = e.clientY;
+  lpP = {x, y}; clearTimeout(lpT); lpT = setTimeout(() => { if (lpP) openCtx(v, x, y); }, 650); });
+document.addEventListener('pointermove', e => { if (lpP && Math.hypot(e.clientX - lpP.x, e.clientY - lpP.y) > 10) lpP = null; });
+['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { lpP = null; clearTimeout(lpT); }));
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; closeCtx(); if (learn) { endLearn(); toast('Dibatalkan.', 1200); } else $q('#mpanel').style.display = 'none'; });
+
+/* ---- Panel MIDI ---- */
+const P = $q('#mpanel'), btn = $q('#midiBtn');
+const upBtn = () => $q('#midiBtn .md').classList.toggle('on', inputs.length > 0);
+function panel() { if (P.style.display !== 'block') return;
+  const rows = Object.keys(MP()).sort((a, b) => (a[0] + String(1000 + +a.slice(1))).localeCompare(b[0] + String(1000 + +b.slice(1)))).map(k => '<div class="ml"><b title="' + full(k) + '">' + lbl(k) + '</b><span>' + esc(tname(MP()[k])) + '</span><button data-del="' + k + '" aria-label="Lepas ' + lbl(k) + '">✕</button></div>').join('');
+  P.innerHTML = '<h3>CONTROLLER MIDI</h3>' +
+   '<div class="st2" id="mst">' + esc(status || (access ? (inputs.length ? 'Terhubung: ' + inputs.map(i => i.name).join(', ') : 'MIDI aktif, belum ada perangkat. Colok controller-mu.') : 'MIDI belum diaktifkan.')) + '</div>' +
+   (access ? '' : '<div class="r"><button class="pri" data-a="on">Aktifkan MIDI</button></div>') +
+   '<div class="nt2">Pesan terakhir: <span id="mlast">' + esc(lastTxt) + '</span></div>' +
+   '<div class="r"><label style="gap:6px;align-items:center">Layout <select id="mly">' + S.layouts.map((l, i) => '<option value="' + i + '"' + (i === S.active ? ' selected' : '') + '>' + esc(l.name) + '</option>').join('') + '</select></label>' + (S.active ? '<button data-a="ren">Ganti nama</button>' : '') + '</div>' +
+   '<h3 style="margin-top:12px">SAMBUNGAN' + (S.active ? ' (' + Object.keys(MP()).length + ')' : '') + '</h3>' + (S.active === 0 ? '<div class="nt2">Layout ini terkunci. T02 Play/Pause, T03 Stop, T04 ON/OFF, T05 Bypass, T06 Download, T08-T19 buka modul 01-12, K1 Volume. K2-K6 mengikuti modul yang terbuka (Multiband: band yang dipilih). Untuk mengatur sendiri, pilih Layout 2.</div>' : rows || '<div class="nt2">Belum ada. Klik kanan knob atau nama modul di daftar samping, lalu pilih Hubungkan ke MIDI.</div>') +
+   (S.active ? '<div class="r"><button data-a="def">Isi 12 tombol modul</button><button data-a="clr">Hapus layout ini</button></div>' : '') +
+   '<div class="r"><button data-a="exp">Ekspor</button><label class="btn" style="display:inline-flex;gap:0">Impor<input id="mimp" type="file" accept=".json,application/json"></label></div>' +
+   '<div class="nt2">Klik kanan knob atau modul untuk menghubungkan (di layar sentuh: tekan lama). Sambungan tersimpan otomatis di browser ini. Tombol CC 109-120 membuka modul EQ sampai Loudness. Controller dipakai di Mode 2 (LED PB13).</div>';
+  const imp = $q('#mimp'); imp.onchange = () => { const f = imp.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { let d = null; try { d = clean(JSON.parse(r.result)); } catch (e) {}
+    if (!d) { toast('File tidak valid.'); return; } S = d; pk = {}; save(); midiMark(); panel(); toast('Sambungan diimpor.'); }; r.readAsText(f); }; }
+P.onclick = e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.del) { delete MP()[b.dataset.del]; delete pk[b.dataset.del]; save(); midiMark(); panel(); return; }
+  const a = b.dataset.a;
+  if (S.active === 0 && (a === 'ren' || a === 'def' || a === 'clr')) return;
+  if (a === 'on') initMidi(true);
+  else if (a === 'ren') { const n = prompt('Nama layout:', LY().name); if (n && n.trim()) { LY().name = n.trim().slice(0, 24); save(); panel(); } }
+  else if (a === 'def') { Object.assign(MP(), defMaps()); pk = {}; save(); midiMark(); panel(); toast('12 tombol modul terisi (CC 109-120).'); }
+  else if (a === 'clr') { if (confirm('Hapus semua sambungan di "' + LY().name + '"?')) { LY().maps = {}; pk = {}; save(); midiMark(); panel(); } }
+  else if (a === 'exp') { const bl = new Blob([JSON.stringify({app: 'rey-master-suite-midi', v: 1, active: S.active, layouts: S.layouts}, null, 1)], {type: 'application/json'}); const l = document.createElement('a'); l.href = URL.createObjectURL(bl); l.download = 'rey-master-midi.json'; l.click(); toast('Sambungan diekspor.'); } };
+P.onchange = e => { if (e.target.id === 'mly') { S.active = +e.target.value; pk = {}; save(); midiMark(); panel(); } };
+function openPanel() { P.style.display = 'block'; panel(); }
+btn.onclick = () => { if (P.style.display === 'block') P.style.display = 'none'; else openPanel(); };
+document.addEventListener('pointerdown', e => { if (P.style.display === 'block' && !P.contains(e.target) && !btn.contains(e.target) && !ctx.contains(e.target)) P.style.display = 'none'; });
+
+/* ---- Web MIDI ---- */
+function bind() { if (!access) return; inputs = []; access.inputs.forEach(i => { if (i.state !== 'disconnected') { inputs.push(i); i.onmidimessage = onMsg; } }); upBtn(); status = ''; panel(); }
+async function initMidi(user) {
+  if (!navigator.requestMIDIAccess) { status = 'Browser ini tidak mendukung MIDI. Pakai Chrome atau Edge.'; panel(); return; }
+  try { access = await navigator.requestMIDIAccess({sysex: false}); access.onstatechange = bind; bind(); if (user) toast(inputs.length ? 'MIDI aktif: ' + inputs.map(i => i.name).join(', ') : 'MIDI aktif. Colok controller-mu.'); }
+  catch (e) { status = 'Izin MIDI ditolak. Klik ikon gembok di address bar, izinkan MIDI, lalu muat ulang.'; panel(); } }
+midiMark();
+window.__midi = {onMsg, state: () => S, init: initMidi};
+})();
 </script>
 </body>
 </html>

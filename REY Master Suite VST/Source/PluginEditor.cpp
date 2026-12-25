@@ -79,6 +79,8 @@ void ReyEditor::sendMeter()
     o->setProperty ("li", (double) m.limIn.exchange (0.f));  o->setProperty ("lo", (double) m.limOut.exchange (0.f));
     o->setProperty ("cg", (double) m.compGr.exchange (0.f)); o->setProperty ("lg", (double) m.limGr.exchange (0.f));
     o->setProperty ("gg", (double) m.gateGr.exchange (0.f));
+    o->setProperty ("dg", (double) m.deessGr.exchange (0.f));
+    { juce::Array<juce::var> bg; for (int k = 0; k < 4; ++k) bg.add ((double) m.mbGr[k].exchange (0.f)); o->setProperty ("bg", bg); }
     o->setProperty ("sr", proc.sampleRateAtomic.load());
     m.inPk.store (0.f);
 
@@ -103,8 +105,23 @@ void ReyEditor::sendMeter()
     browser->emitEventIfBrowserIsVisible ("meter", juce::var (o));
 }
 
+void ReyEditor::sendMidi()
+{
+    if (! uiReady) return;
+    juce::Array<juce::var> arr;
+    int s1, n1, s2, n2; const int n = proc.midiFifo.getNumReady();
+    if (n <= 0) return;
+    proc.midiFifo.prepareToRead (n, s1, n1, s2, n2);
+    auto add = [&] (int s, int cnt) { for (int i = 0; i < cnt; ++i) { const auto& m = proc.midiQ[(size_t) (s + i)];
+        juce::Array<juce::var> one; one.add ((int) m.st); one.add ((int) m.d1); one.add ((int) m.d2); arr.add (juce::var (one)); } };
+    add (s1, n1); add (s2, n2);
+    proc.midiFifo.finishedRead (n1 + n2);
+    browser->emitEventIfBrowserIsVisible ("midi", juce::var (arr));
+}
+
 void ReyEditor::timerCallback()
 {
+    sendMidi();
     sendState (false);
     sendMeter();
 }

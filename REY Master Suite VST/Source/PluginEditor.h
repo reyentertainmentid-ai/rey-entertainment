@@ -18,6 +18,7 @@ private:
     void timerCallback() override;
     void sendState (bool all);
     void sendMeter();
+    void sendMidi();
     std::optional<juce::WebBrowserComponent::Resource> getResource (const juce::String& url) const;
 
     ReyProcessor& proc;

@@ -42,10 +42,29 @@ static const PDef kKnobs[] = {
     {"air_pres",   "Air Mid High",     0.f,  10.f,   3.f},
     {"air_air",    "Air High",         0.f,  10.f,   4.f},
     {"air_trim",   "Air Trim",       -12.f,  12.f,   0.f},
+    {"deess_amount","DeEsser Amount",  0.f, 100.f,  50.f},
+    {"deess_freq", "DeEsser Freq",  3000.f, 12000.f, 6500.f},
+    {"deess_rel",  "DeEsser Release",  20.f, 300.f,  80.f},
+    {"deess_listen","DeEsser Listen",   0.f,   1.f,   0.f, 1.f},
+    {"mb_x1", "MB Xover 1", 40.f, 16000.f, 120.f}, {"mb_x2", "MB Xover 2", 40.f, 16000.f, 800.f}, {"mb_x3", "MB Xover 3", 40.f, 16000.f, 5000.f},
+    {"mb_t0", "MB Thresh 1", -60.f, 0.f, -24.f}, {"mb_t1", "MB Thresh 2", -60.f, 0.f, -24.f}, {"mb_t2", "MB Thresh 3", -60.f, 0.f, -24.f}, {"mb_t3", "MB Thresh 4", -60.f, 0.f, -24.f},
+    {"mb_r0", "MB Ratio 1", 1.f, 10.f, 2.f}, {"mb_r1", "MB Ratio 2", 1.f, 10.f, 2.f}, {"mb_r2", "MB Ratio 3", 1.f, 10.f, 2.f}, {"mb_r3", "MB Ratio 4", 1.f, 10.f, 2.f},
+    {"mb_g0", "MB Gain 1", -12.f, 12.f, 0.f}, {"mb_g1", "MB Gain 2", -12.f, 12.f, 0.f}, {"mb_g2", "MB Gain 3", -12.f, 12.f, 0.f}, {"mb_g3", "MB Gain 4", -12.f, 12.f, 0.f},
+    {"chorus_rate","Chorus Rate",      0.1f,  5.f,   0.8f},
+    {"chorus_depth","Chorus Depth",    0.f,   8.f,   3.f},
+    {"chorus_fb",  "Chorus Feedback",  0.f,  80.f,   0.f},
+    {"chorus_mix", "Chorus Mix",       0.f, 100.f,  40.f},
+    {"chorus_mode","Chorus Mode",      0.f,   3.f,   0.f, 1.f},
+    {"delay_time", "Delay Time",      10.f, 1500.f, 350.f},
+    {"delay_fb",   "Delay Feedback",   0.f,  95.f,  35.f},
+    {"delay_tone", "Delay Tone",     500.f, 16000.f, 6000.f},
+    {"delay_wob",  "Delay Wobble",     0.f, 100.f,   0.f},
+    {"delay_mix",  "Delay Mix",        0.f, 100.f,  25.f},
+    {"delay_mode", "Delay Mode",       0.f,   2.f,   0.f, 1.f},
     {"imager_width","Imager Width",    0.f, 200.f, 100.f},
     {"imager_bass", "Imager Mono Bass",20.f, 400.f,  20.f},
 };
-static const char* kModules[] = {"gate", "eq", "comp", "sat", "air", "imager", "lim"};
+static const char* kModules[] = {"gate", "eq", "deess", "comp", "mb", "sat", "air", "chorus", "imager", "delay", "lim"};
 static const float kEqFreq[8] = {50, 120, 300, 800, 2000, 5000, 10000, 16000};
 static const int kEqType[8] = {1, 0, 0, 0, 0, 0, 0, 2}; /* 0 bell, 1 low shelf, 2 high shelf */
 
