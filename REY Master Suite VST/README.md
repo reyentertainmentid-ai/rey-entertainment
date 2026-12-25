@@ -2,7 +2,12 @@
 
 Plugin VST3 untuk FL Studio (Windows). Tampilannya memakai ulang UI web REY Master Suite (`ui/index.html`), mesin suaranya ditulis ulang di C++ (JUCE).
 
-## Tahap 3 (baru)
+## Tahap 4 (baru)
+- Noise Reduction (mode kedua Gate: 8 band + LEARN NOISE), Reverb (4 mode, konvolusi), meter Loudness (LUFS/LRA/True Peak, dihitung di keluaran akhir)
+- Semua modul sekarang punya mesin suara
+- MIDI: CC105 = ON/OFF modul yang terbuka. MIDI & meter loudness hanya aktif di instance yang jendelanya sedang terbuka.
+
+## Tahap 3
 - De-Esser, Multiband (4 pita, crossover LR4), Chorus (4 mode), Delay (3 mode, tail 6 detik)
 - Sisa "segera hadir": Noise Reduction (mode kedua Gate), Reverb, Loudness
 

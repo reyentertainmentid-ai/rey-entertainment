@@ -61,10 +61,16 @@ static const PDef kKnobs[] = {
     {"delay_wob",  "Delay Wobble",     0.f, 100.f,   0.f},
     {"delay_mix",  "Delay Mix",        0.f, 100.f,  25.f},
     {"delay_mode", "Delay Mode",       0.f,   2.f,   0.f, 1.f},
+    {"reverb_pre",   "Reverb PreDelay",  0.f, 200.f,  20.f},
+    {"reverb_decay", "Reverb Decay",     0.3f,  8.f,   2.5f},
+    {"reverb_damp",  "Reverb Damping", 1500.f, 20000.f, 12000.f},
+    {"reverb_lowcut","Reverb Low Cut",   20.f, 600.f,  60.f},
+    {"reverb_mix",   "Reverb Mix",        0.f, 100.f,  25.f},
+    {"reverb_mode",  "Reverb Mode",       0.f,   3.f,   0.f, 1.f},
     {"imager_width","Imager Width",    0.f, 200.f, 100.f},
     {"imager_bass", "Imager Mono Bass",20.f, 400.f,  20.f},
 };
-static const char* kModules[] = {"gate", "eq", "deess", "comp", "mb", "sat", "air", "chorus", "imager", "delay", "lim"};
+static const char* kModules[] = {"gate", "eq", "deess", "comp", "mb", "sat", "air", "chorus", "imager", "delay", "reverb", "lim"};
 static const float kEqFreq[8] = {50, 120, 300, 800, 2000, 5000, 10000, 16000};
 static const int kEqType[8] = {1, 0, 0, 0, 0, 0, 0, 2}; /* 0 bell, 1 low shelf, 2 high shelf */
 

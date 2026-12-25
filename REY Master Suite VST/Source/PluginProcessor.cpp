@@ -6,6 +6,14 @@ ReyProcessor::ReyProcessor()
                                        .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "STATE", rey::makeLayout())
 {
+    startTimerHz (8);
+}
+
+void ReyProcessor::timerCallback()
+{
+    if (! prepared.load()) return;
+    const float d = raw ("reverb_decay"), m = raw ("reverb_mode");
+    if (d != lastDecay || m != lastRvMode) { lastDecay = d; lastRvMode = m; reverb.loadIR (d, (int) std::lround (m)); }
 }
 
 bool ReyProcessor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -23,6 +31,10 @@ void ReyProcessor::prepareToPlay (double sr, int blk)
     mb.prepare (sr, blk);
     chorus.prepare (sr);
     delay.prepare (sr);
+    reverb.prepare (sr, blk);
+    lastDecay = -1;
+    nr.prepare (sr);
+    loud.prepare (sr);
     sat.prepare (sr);
     air.prepare (sr);
     imager.prepare (sr);
@@ -31,6 +43,7 @@ void ReyProcessor::prepareToPlay (double sr, int blk)
     for (auto& c : eqCache) for (auto& v : c) v = -1e9f;
     scratchR.assign ((size_t) std::max (blk, 1), 0.f);
     setLatencySamples (lim.latency() + 2 * rey::Over4::kLatency); /* sat + air selalu menunda sebesar itu */
+    prepared = true;
 }
 
 void ReyProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer& midi)
@@ -39,7 +52,7 @@ void ReyProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer
     for (const auto meta : midi) /* hanya Control Change (CC) yang diteruskan ke UI */
     {
         const auto m = meta.getMessage();
-        if (m.isController() && midiFifo.getFreeSpace() > 0)
+        if (m.isController() && editorOpen.load() && midiFifo.getFreeSpace() > 0)
         {
             int s1, n1, s2, n2; midiFifo.prepareToWrite (1, s1, n1, s2, n2);
             if (n1 > 0) { midiQ[(size_t) s1] = { (juce::uint8) (0xB0 | ((m.getChannel() - 1) & 15)), (juce::uint8) m.getControllerNumber(), (juce::uint8) m.getControllerValue() }; midiFifo.finishedWrite (1); }
@@ -67,6 +80,13 @@ void ReyProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer
         minTo (meters.gateGr, gr);
     }
     else gate.env = 1.0f;
+    if (raw ("m_gate") > 0.5f && raw ("gate_mode") > 0.5f)  /* Noise Reduction 8 band */
+    {
+        float th[8], pk[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+        for (int k = 0; k < 8; ++k) th[k] = raw (("gate_nth" + juce::String (k)).toRawUTF8());
+        nr.process (L, R, n, th, raw ("gate_sens"), raw ("gate_reduce"), raw ("gate_atk"), raw ("gate_rel"), pk);
+        for (int k = 0; k < 8; ++k) maxTo (meters.nrPk[k], pk[k]);
+    }
 
     /* 1. EQ */
     if (raw ("m_eq") > 0.5f)
@@ -128,6 +148,8 @@ void ReyProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer
 
     if (raw ("m_delay") > 0.5f)
         delay.process (L, R, n, raw ("delay_time"), raw ("delay_fb"), raw ("delay_tone"), raw ("delay_wob"), raw ("delay_mix"), (int) std::lround (raw ("delay_mode")));
+    if (raw ("m_reverb") > 0.5f)
+        reverb.process (L, R, n, raw ("reverb_pre"), raw ("reverb_lowcut"), raw ("reverb_damp"), raw ("reverb_mix"));
 
     /* 4. Limiter (selalu menunda audio sebesar latency, supaya posisi waktu tidak berubah saat ON/OFF) */
     {
@@ -147,6 +169,12 @@ void ReyProcessor::processBlock (juce::AudioBuffer<float>& buf, juce::MidiBuffer
     ringPos.store ((p + n) % ringSize);
     maxTo (meters.outPk, outPk);
     meters.outRmsSq.store (ss / (float) n);
+
+    if (editorOpen.load())  /* Loudness (K-weighting, blok 100 ms) pada keluaran akhir */
+    {
+        loud.process (L, R, n, [this] (float e) { if (lkFifo.getFreeSpace() > 0) { int s1, n1, s2, n2; lkFifo.prepareToWrite (1, s1, n1, s2, n2); if (n1 > 0) { lkQ[(size_t) s1] = e; lkFifo.finishedWrite (1); } } });
+        maxTo (meters.tp, loud.tp); loud.tp = 0;
+    }
 
     if (nch == 1) { /* L sudah berisi hasil kiri; untuk mono pakai rata-rata kiri-kanan */
         for (int i = 0; i < n; ++i) L[i] = 0.5f * (L[i] + R[i]); }

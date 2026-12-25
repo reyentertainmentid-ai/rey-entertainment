@@ -29,10 +29,11 @@ ReyEditor::ReyEditor (ReyProcessor& p) : AudioProcessorEditor (&p), proc (p)
     setResizable (true, true);
     setResizeLimits (900, 620, 2200, 1500);
     setSize (1120, 760);
+    proc.midiFifo.reset(); proc.lkFifo.reset(); proc.editorOpen = true;
     startTimerHz (30);
 }
 
-ReyEditor::~ReyEditor() { stopTimer(); }
+ReyEditor::~ReyEditor() { proc.editorOpen = false; stopTimer(); }
 
 void ReyEditor::resized() { if (browser) browser->setBounds (getLocalBounds()); }
 
@@ -81,6 +82,12 @@ void ReyEditor::sendMeter()
     o->setProperty ("gg", (double) m.gateGr.exchange (0.f));
     o->setProperty ("dg", (double) m.deessGr.exchange (0.f));
     { juce::Array<juce::var> bg; for (int k = 0; k < 4; ++k) bg.add ((double) m.mbGr[k].exchange (0.f)); o->setProperty ("bg", bg); }
+    { juce::Array<juce::var> nl; for (int k = 0; k < 8; ++k) nl.add ((double) m.nrPk[k].exchange (0.f)); o->setProperty ("nl", nl); }
+    {
+        juce::Array<juce::var> lb; int s1, n1, s2, n2; const int nr = proc.lkFifo.getNumReady();
+        if (nr > 0) { proc.lkFifo.prepareToRead (nr, s1, n1, s2, n2); for (int i = 0; i < n1; ++i) lb.add ((double) proc.lkQ[(size_t) (s1 + i)]); for (int i = 0; i < n2; ++i) lb.add ((double) proc.lkQ[(size_t) (s2 + i)]); proc.lkFifo.finishedRead (n1 + n2); }
+        o->setProperty ("lb", lb); o->setProperty ("tp", (double) m.tp.exchange (0.f));
+    }
     o->setProperty ("sr", proc.sampleRateAtomic.load());
     m.inPk.store (0.f);
 

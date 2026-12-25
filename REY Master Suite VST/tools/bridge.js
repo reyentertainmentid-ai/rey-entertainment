@@ -8,6 +8,8 @@ const msg = t => { const e = $('#st'); if (e) e.textContent = t; };
 const TYPES = ['peaking', 'lowshelf', 'highshelf', 'highpass', 'lowpass', 'notch'];
 const JB = window.__JUCE__ && window.__JUCE__.backend;
 const send = (k, v) => { try { if (JB) JB.emitEvent('setParam', {k, v}); } catch (e) {} };
+const RVP = [{p: 3, a: .08}, {p: 2.5, a: .005}, {p: 3.5, a: .01}, {p: 3, a: .03}];
+const fmtT = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const meter = {pk: 0, rms: 0, g: {}, io: {}, spec: new Float32Array(1024).fill(-120), sr: 48000};
 const NOGRAPH = new Float32Array(1024);
 /* Respons biquad sesuai spesifikasi Web Audio (supaya kurva EQ sama dengan versi web) */
@@ -35,7 +37,7 @@ const engine = {
   responseOf(id, fr, mg, ph, out) { out.fill(1); if (id === 'air' && M.air.on) { const v = M.air.v; bmag({t: 'peaking', f: 4500, g: v.pres * .4, q: .7}, fr, out, true); bmag({t: 'highshelf', f: 10000, g: v.air * .5, q: 1}, fr, out, true); } },
   reduction(id) { return meter.g[id] || 0; },
   io(id) { return meter.io[id] || {i: 0, o: 0}; },
-  nrLevels() { return []; }, bandGR() { return meter.bgr || [0, 0, 0, 0]; }, scope() { return [NOGRAPH, NOGRAPH]; },
+  nrLevels() { return meter.nl || []; }, bandGR() { return meter.bgr || [0, 0, 0, 0]; }, scope() { return [NOGRAPH, NOGRAPH]; },
   spectrum(a) { a.set(meter.spec.length === a.length ? meter.spec : meter.spec.subarray(0, a.length)); return meter.sr / 2; },
   levels() { return {pk: meter.pk, rms: meter.rms}; }
 };
@@ -49,10 +51,10 @@ function applyState(s) {
   document.querySelectorAll('.kn').forEach(d => d.refresh && d.refresh()); if (modsChanged) { refreshSide(); show(cur); } }
 function applyMeter(m) {
   meter.pk = m.pk; meter.rms = m.rms; meter.sr = m.sr || 48000; ctx.sampleRate = meter.sr;
-  meter.g.gate = m.gg; meter.g.deess = m.dg; meter.bgr = m.bg || [0, 0, 0, 0]; meter.g.comp = m.cg; meter.g.lim = m.lg; meter.io.comp = {i: m.ci, o: m.co}; meter.io.lim = {i: m.li, o: m.lo};
+  if (m.lb) m.lb.forEach(e => lkBlock(e)); if (m.tp > lk.tp) lk.tp = m.tp; meter.nl = m.nl || []; meter.g.gate = m.gg; meter.g.deess = m.dg; meter.bgr = m.bg || [0, 0, 0, 0]; meter.g.comp = m.cg; meter.g.lim = m.lg; meter.io.comp = {i: m.ci, o: m.co}; meter.io.lim = {i: m.li, o: m.lo};
   if (m.spec) for (let i = 0; i < m.spec.length && i < 1024; i++) meter.spec[i] = m.spec[i]; }
 /* MIDI dari host (controller REY): hanya K2-K6 (CC21-25) dan buka modul (CC109-120), diolah oleh kode MIDI web yang sama */
-function applyMidi(list) { if (!window.__midi) return; list.forEach(d => { const a = d[1]; if ((d[0] & 0xF0) === 0xB0 && ((a >= 21 && a <= 25) || (a >= 109 && a <= 120))) { try { window.__midi.onMsg({data: d}); } catch (e) {} } }); }
+function applyMidi(list) { if (!window.__midi) return; list.forEach(d => { const a = d[1]; if ((d[0] & 0xF0) === 0xB0 && ((a >= 21 && a <= 25) || a === 105 || (a >= 109 && a <= 120))) { try { window.__midi.onMsg({data: d}); } catch (e) {} } }); }
 if (JB) { JB.addEventListener('midi', applyMidi); JB.addEventListener('state', applyState); JB.addEventListener('meter', applyMeter); JB.emitEvent('ready', {}); }
 else { /* tanpa plugin (buka di browser): data meter contoh supaya tampilan bisa dilihat */
   setInterval(() => { const t = performance.now() / 1000; applyMeter({pk: .5 + .2 * Math.sin(t), rms: .12, sr: 48000, cg: -3 - 2 * Math.sin(t * 2), lg: -1, ci: .5, co: .35, li: .35, lo: .3,

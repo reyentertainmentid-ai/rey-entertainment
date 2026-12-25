@@ -189,7 +189,7 @@ const MODS = [
  {id:'lim', n:'Limiter', g:0, p:[P('ceil','Ceiling',-12,0,-1,' dB'),P('drive','Gain',0,12,0,' dB'),P('rel','Release',10,500,100,' ms')]},
  {id:'meter', n:'Loudness', g:0, meter:1}
 ];
-const IMPL = ['gate', 'eq', 'deess', 'comp', 'mb', 'sat', 'air', 'chorus', 'imager', 'delay', 'lim']; /* modul yang sudah punya mesin C++ */
+const IMPL = ['gate', 'eq', 'deess', 'comp', 'mb', 'sat', 'air', 'chorus', 'imager', 'delay', 'reverb', 'lim']; /* modul yang sudah punya mesin C++ */
 MODS.forEach(m => { if (!m.meter && !IMPL.includes(m.id)) m.soon = true; });
 MODS.forEach(m => { m.v = {}; (m.p || []).forEach(p => m.v[p.k] = p.d); m.on = m.id === 'eq'; });
 const SATM = MODS.find(m => m.id === 'sat'); SATM.v.style = 0; SATM.v.punish = 0; SATM.v.sens = 1; ['chorus', 'delay', 'reverb'].forEach(id => MODS.find(m => m.id === id).v.mode = 0);
@@ -208,6 +208,8 @@ const msg = t => { const e = $('#st'); if (e) e.textContent = t; };
 const TYPES = ['peaking', 'lowshelf', 'highshelf', 'highpass', 'lowpass', 'notch'];
 const JB = window.__JUCE__ && window.__JUCE__.backend;
 const send = (k, v) => { try { if (JB) JB.emitEvent('setParam', {k, v}); } catch (e) {} };
+const RVP = [{p: 3, a: .08}, {p: 2.5, a: .005}, {p: 3.5, a: .01}, {p: 3, a: .03}];
+const fmtT = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const meter = {pk: 0, rms: 0, g: {}, io: {}, spec: new Float32Array(1024).fill(-120), sr: 48000};
 const NOGRAPH = new Float32Array(1024);
 /* Respons biquad sesuai spesifikasi Web Audio (supaya kurva EQ sama dengan versi web) */
@@ -235,7 +237,7 @@ const engine = {
   responseOf(id, fr, mg, ph, out) { out.fill(1); if (id === 'air' && M.air.on) { const v = M.air.v; bmag({t: 'peaking', f: 4500, g: v.pres * .4, q: .7}, fr, out, true); bmag({t: 'highshelf', f: 10000, g: v.air * .5, q: 1}, fr, out, true); } },
   reduction(id) { return meter.g[id] || 0; },
   io(id) { return meter.io[id] || {i: 0, o: 0}; },
-  nrLevels() { return []; }, bandGR() { return meter.bgr || [0, 0, 0, 0]; }, scope() { return [NOGRAPH, NOGRAPH]; },
+  nrLevels() { return meter.nl || []; }, bandGR() { return meter.bgr || [0, 0, 0, 0]; }, scope() { return [NOGRAPH, NOGRAPH]; },
   spectrum(a) { a.set(meter.spec.length === a.length ? meter.spec : meter.spec.subarray(0, a.length)); return meter.sr / 2; },
   levels() { return {pk: meter.pk, rms: meter.rms}; }
 };
@@ -249,10 +251,10 @@ function applyState(s) {
   document.querySelectorAll('.kn').forEach(d => d.refresh && d.refresh()); if (modsChanged) { refreshSide(); show(cur); } }
 function applyMeter(m) {
   meter.pk = m.pk; meter.rms = m.rms; meter.sr = m.sr || 48000; ctx.sampleRate = meter.sr;
-  meter.g.gate = m.gg; meter.g.deess = m.dg; meter.bgr = m.bg || [0, 0, 0, 0]; meter.g.comp = m.cg; meter.g.lim = m.lg; meter.io.comp = {i: m.ci, o: m.co}; meter.io.lim = {i: m.li, o: m.lo};
+  if (m.lb) m.lb.forEach(e => lkBlock(e)); if (m.tp > lk.tp) lk.tp = m.tp; meter.nl = m.nl || []; meter.g.gate = m.gg; meter.g.deess = m.dg; meter.bgr = m.bg || [0, 0, 0, 0]; meter.g.comp = m.cg; meter.g.lim = m.lg; meter.io.comp = {i: m.ci, o: m.co}; meter.io.lim = {i: m.li, o: m.lo};
   if (m.spec) for (let i = 0; i < m.spec.length && i < 1024; i++) meter.spec[i] = m.spec[i]; }
 /* MIDI dari host (controller REY): hanya K2-K6 (CC21-25) dan buka modul (CC109-120), diolah oleh kode MIDI web yang sama */
-function applyMidi(list) { if (!window.__midi) return; list.forEach(d => { const a = d[1]; if ((d[0] & 0xF0) === 0xB0 && ((a >= 21 && a <= 25) || (a >= 109 && a <= 120))) { try { window.__midi.onMsg({data: d}); } catch (e) {} } }); }
+function applyMidi(list) { if (!window.__midi) return; list.forEach(d => { const a = d[1]; if ((d[0] & 0xF0) === 0xB0 && ((a >= 21 && a <= 25) || a === 105 || (a >= 109 && a <= 120))) { try { window.__midi.onMsg({data: d}); } catch (e) {} } }); }
 if (JB) { JB.addEventListener('midi', applyMidi); JB.addEventListener('state', applyState); JB.addEventListener('meter', applyMeter); JB.emitEvent('ready', {}); }
 else { /* tanpa plugin (buka di browser): data meter contoh supaya tampilan bisa dilihat */
   setInterval(() => { const t = performance.now() / 1000; applyMeter({pk: .5 + .2 * Math.sin(t), rms: .12, sr: 48000, cg: -3 - 2 * Math.sin(t * 2), lg: -1, ci: .5, co: .35, li: .35, lo: .3,
@@ -419,7 +421,35 @@ function gatePanel(b, m) {
   ['GATE', 'NOISE REDUCTION'].forEach((n, i) => { const x = document.createElement('button'); x.textContent = n; x.onclick = () => { autoOn(m); engine.param('gate', 'mode', i); sync(); render(); }; st.appendChild(x); });
   sync(); b.append(st, body); render(); }
 
-function loudPanel() {}
+/* ---- Loudness (ITU-R BS.1770 / EBU R128) ---- */
+const lk = {acc: 0, cnt: 0, run: false, lastT: 0, E: [], mom: [], st: [], win: [], cur: {i: -Infinity, s: -Infinity, m: -Infinity, lra: 0}, tp: 0, target: -14};
+const lufs = e => e > 0 ? -.691 + 10 * Math.log10(e) : -Infinity, avg = (a, n) => { const x = a.slice(-n); return x.reduce((p, q) => p + q, 0) / (x.length || 1); };
+const cr = (a, i, t) => .5 * (2 * a[i] + (-a[i - 1] + a[i + 1]) * t + (2 * a[i - 1] - 5 * a[i] + 4 * a[i + 1] - a[i + 2]) * t * t + (-a[i - 1] + 3 * a[i] - 3 * a[i + 1] + a[i + 2]) * t * t * t);
+function lkReset() { lk.acc = 0; lk.cnt = 0; lk.E = []; lk.mom = []; lk.st = []; lk.win = []; lk.cur = {i: -Infinity, s: -Infinity, m: -Infinity, lra: 0}; lk.tp = 0; }
+function lkBlock(e) { lk.E.push(e); const n = lk.E.length, w = avg(lk.E, 4), mo = n >= 4 ? lufs(w) : -Infinity, sh = n >= 30 ? lufs(avg(lk.E, 30)) : -Infinity;
+  lk.win.push(w); lk.mom.push(mo); lk.st.push(sh); lk.cur.m = mo; lk.cur.s = sh;
+  const ab = lk.win.filter(x => lufs(x) > -70); if (ab.length) { const rel = lufs(ab.reduce((p, q) => p + q, 0) / ab.length) - 10, gt = ab.filter(x => lufs(x) > rel); lk.cur.i = gt.length ? lufs(gt.reduce((p, q) => p + q, 0) / gt.length) : -Infinity; }
+  if (n % 10 === 0) { const sv = lk.st.filter(x => x > -70); if (sv.length > 20) { const mean = lufs(sv.reduce((p, q) => p + Math.pow(10, (q + .691) / 10), 0) / sv.length) - 20, g = sv.filter(x => x > mean).sort((p, q) => p - q); if (g.length > 4) lk.cur.lra = g[Math.floor(g.length * .95)] - g[Math.floor(g.length * .1)]; } } }
+function loudPanel(b) {
+  const bar = document.createElement('div'), tiles = document.createElement('div'); bar.className = 'styles'; tiles.className = 'lts';
+  tiles.innerHTML = [['INTEGRATED', 'LUFS'], ['SHORT-TERM', 'LUFS'], ['MOMENTARY', 'LUFS'], ['LOUDNESS RANGE', 'LU'], ['TRUE PEAK', 'dBTP']].map(n => '<div class="lt"><small>' + n[0] + '</small><b>-inf</b><span>' + n[1] + '</span></div>').join('');
+  const sync = () => [...bar.children].forEach(x => x.dataset.t && x.classList.toggle('on', +x.dataset.t === lk.target));
+  [[-14, 'STREAMING -14'], [-16, 'PODCAST -16'], [-23, 'BROADCAST -23']].forEach(([t, n]) => { const x = document.createElement('button'); x.textContent = n; x.dataset.t = t; x.onclick = () => { lk.target = t; sync(); }; bar.appendChild(x); });
+  const r = document.createElement('button'); r.textContent = 'RESET'; r.onclick = lkReset; bar.appendChild(r); sync(); b.append(bar, tiles); view = mountLoud(b, tiles); }
+function mountLoud(host, tiles) {
+  const cv = document.createElement('canvas'); cv.className = 'vz'; host.appendChild(cv); const c = cv.getContext('2d'), z = fit(cv, c), vals = tiles.querySelectorAll('b'), subs = tiles.querySelectorAll('span');
+  return {off: z.off, draw() { const W = z.W, H = z.H, t = lk.cur, f = x => isFinite(x) ? x.toFixed(1) : '-inf', tp = lk.tp > 0 ? 20 * Math.log10(lk.tp) : -Infinity, Y = v => clamp(-v / 50, 0, 1) * H;
+    vals[0].textContent = f(t.i); vals[1].textContent = f(t.s); vals[2].textContent = f(t.m); vals[3].textContent = t.lra.toFixed(1); vals[4].textContent = f(tp); vals[4].style.color = tp > -1 ? '#e5533d' : '';
+    subs[0].textContent = isFinite(t.i) ? 'LUFS (' + (t.i - lk.target >= 0 ? '+' : '') + (t.i - lk.target).toFixed(1) + ' vs ' + lk.target + ')' : 'LUFS';
+    c.clearRect(0, 0, W, H); c.font = '10px system-ui,sans-serif'; c.lineWidth = 1;
+    for (let k = 0; k <= 5; k++) { const y = Y(-10 * k); c.strokeStyle = '#212127'; c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); c.fillStyle = '#a7a398'; c.textAlign = 'left'; c.fillText(-10 * k, 4, Math.min(H - 4, y + 11)); }
+    const line = (a, col, w) => { const n = a.length; if (n < 2) return; c.beginPath(); let on = false; for (let x = 0; x < W; x++) { const v = a[Math.min(n - 1, Math.floor(x / W * n))]; if (!isFinite(v)) { on = false; continue; } on ? c.lineTo(x, Y(v)) : c.moveTo(x, Y(v)); on = true; } c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
+    line(lk.mom, 'rgba(150,185,220,.75)', 1); line(lk.st, '#f0c05a', 2);
+    c.setLineDash([6, 4]); c.strokeStyle = '#4fd3e8'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, Y(lk.target)); c.lineTo(W, Y(lk.target)); c.stroke(); c.setLineDash([]);
+    c.fillStyle = '#4fd3e8'; c.textAlign = 'right'; c.fillText('Target ' + lk.target + ' LUFS', W - 6, Y(lk.target) - 5); c.fillStyle = '#a7a398'; c.fillText(W < 300 ? (lk.E.length ? 'Durasi ' + fmtT(lk.E.length / 10) : 'Putar dari awal') : (lk.E.length ? 'Durasi ' + fmtT(lk.E.length / 10) + '  |  abu = momentary, emas = short-term' : 'Putar audio dari awal untuk mulai mengukur'), W - 6, 14); }};
+}
+
+/* ---- Grup tombol pilihan (dipakai Knee dan Low Cut). Tetap bertanda .kn[data-mid] agar MIDI Learn dan refresh MIDI sama seperti knob ---- */
 function choice(m, p, label, opts, cls) {
   const d = document.createElement('div'); d.className = 'kn kg' + (cls ? ' ' + cls : ''); d.dataset.mid = m.id + ':' + p.k; d.innerHTML = '<div class="kl">' + label + '</div>';
   const bs = opts.map(([t, v]) => { const x = document.createElement('button'); x.textContent = t; x.onclick = () => { autoOn(m); engine.param(m.id, p.k, v); d.refresh(); }; d.appendChild(x); return x; });
@@ -555,8 +585,15 @@ function frame() {
   document.querySelectorAll('.pkb').forEach(e => { e.style.width = w(p); e.classList.toggle('clip', p > -.1); }); document.querySelectorAll('.rmb').forEach(e => e.style.width = w(r));
   requestAnimationFrame(frame); }
 
-/* ---- Kolom kanan: meter loudness (segera hadir di plugin) ---- */
-$('#lpan').innerHTML = '<div class="mh"><div><small>MASTER METER</small><h2>Loudness</h2></div></div><p class="hint">Meter LUFS segera hadir di plugin.</p>'; const lview = {draw() {}};
+/* ---- Kolom kanan: Loudness selalu terlihat ---- */
+function loudDock(host) {
+  host.innerHTML = '<div class="mh"><div><small>MASTER METER</small><h2>Loudness</h2></div></div>';
+  const bar = document.createElement('div'), tiles = document.createElement('div'); bar.className = 'styles'; tiles.className = 'lts';
+  tiles.innerHTML = [['INTEGRATED', 'LUFS'], ['SHORT-TERM', 'LUFS'], ['MOMENTARY', 'LUFS'], ['LOUDNESS RANGE', 'LU'], ['TRUE PEAK', 'dBTP']].map(n => '<div class="lt"><small>' + n[0] + '</small><b>-inf</b><span>' + n[1] + '</span></div>').join('');
+  const sync = () => [...bar.children].forEach(x => x.dataset.t && x.classList.toggle('on', +x.dataset.t === lk.target));
+  [[-14, 'STREAMING -14'], [-16, 'PODCAST -16'], [-23, 'BROADCAST -23']].forEach(([t, n]) => { const x = document.createElement('button'); x.textContent = n; x.dataset.t = t; x.onclick = () => { lk.target = t; sync(); }; bar.appendChild(x); });
+  const r = document.createElement('button'); r.textContent = 'RESET'; r.onclick = lkReset; bar.appendChild(r); sync(); host.append(tiles, bar); return mountLoud(host, tiles); }
+const lview = loudDock($('#lpan'));
 show('eq'); frame();
 </script>
 <button id="midiBtn" hidden hidden><i class="md"></i></button>

@@ -28,6 +28,7 @@ struct Biquad
             if (type == 1) { nb0 = A * ((A + 1) - (A - 1) * c + k); nb1 = 2 * A * ((A - 1) - (A + 1) * c); nb2 = A * ((A + 1) - (A - 1) * c - k); a0 = (A + 1) + (A - 1) * c + k; na1 = -2 * ((A - 1) + (A + 1) * c); na2 = (A + 1) + (A - 1) * c - k; }
             else           { nb0 = A * ((A + 1) + (A - 1) * c + k); nb1 = -2 * A * ((A - 1) + (A + 1) * c); nb2 = A * ((A + 1) + (A - 1) * c - k); a0 = (A + 1) - (A - 1) * c + k; na1 = 2 * ((A - 1) - (A + 1) * c); na2 = (A + 1) - (A - 1) * c - k; }
         }
+        else if (type == 6) { const double al = s / (2 * q); nb0 = al; nb1 = 0; nb2 = -al; a0 = 1 + al; na1 = -2 * c; na2 = 1 - al; }
         else if (type == 5) { const double al = s / (2 * q); nb0 = 1; nb1 = -2 * c; nb2 = 1; a0 = 1 + al; na1 = -2 * c; na2 = 1 - al; }
         else
         {
@@ -497,6 +498,66 @@ struct Delay
                 if (SAT[mode]) w = std::tanh (1.4f * w) / tn;
                 dl[ch].push (x + fb * w);
                 c[ch][i] = x * (1 - mix) + w * mix;
+            }
+        }
+    }
+};
+
+
+/* ===================== TAHAP 4: Noise Reduction, Loudness ===================== */
+
+/* Noise Reduction = 8 band (80 Hz..10.2 kHz). Tiap band dipantau; di bawah ambang noise-nya, band diredam sebesar "Reduction". */
+struct NoiseRed
+{
+    double sr = 48000; Biquad bp[8], pk[8]; float env[8] {}, ctl[8] {}, level[8] {}; int blockCount = 0;
+    static constexpr float FR[8] = { 80, 160, 320, 640, 1280, 2560, 5120, 10240 };
+    void prepare (double s)
+    {
+        sr = s; for (int k = 0; k < 8; ++k) { bp[k].reset(); pk[k].reset(); bp[k].set (6, FR[k], 0, 1.4, sr); env[k] = 0; ctl[k] = 1; level[k] = 0; pk[k].set (0, FR[k], 0, 1.4, sr); }
+    }
+    void process (float* l, float* r, int n, const float* nth, float sens, float reduceDb, float atkMs, float relMs, float* peaks)
+    {
+        const float ac = (float) (1.0 - std::exp (-1.0 / (std::max (atkMs * 0.0005, 1.0e-5) * sr)));
+        const float rc = (float) (1.0 - std::exp (-1.0 / (std::max (relMs / 3500.0, 1.0e-5) * sr)));
+        for (int k = 0; k < 8; ++k)
+        {
+            const float thr = dbToLin (nth[k] + sens);
+            for (int i = 0; i < n; ++i)
+            {
+                const float a = std::fabs (bp[k].process (0, l[i])), b = std::fabs (bp[k].process (1, r[i])), lv = std::max (a, b);
+                peaks[k] = std::max (peaks[k], lv);
+                const float t = clampf ((lv / thr - 0.9f) / 0.2f, 0.f, 1.f);
+                env[k] += (t - env[k]) * (t > env[k] ? 1.0f : rc);   /* naik langsung, turun mengikuti release */
+                ctl[k] += ((env[k] > 0.02f ? 1.f : 0.f) - ctl[k]) * ac;
+            }
+            pk[k].set (0, FR[k], -reduceDb * (1.f - ctl[k]), 1.4, sr);
+        }
+        for (int k = 0; k < 8; ++k)
+            for (int i = 0; i < n; ++i) { l[i] = pk[k].process (0, l[i]); r[i] = pk[k].process (1, r[i]); }
+    }
+};
+constexpr float NoiseRed::FR[8];
+
+/* Pengukur loudness (ITU-R BS.1770 / EBU R128): K-weighting, blok 100 ms; penggabungan/gating dikerjakan di UI (kode web yang sama) */
+struct LoudMeter
+{
+    double sr = 48000; Biquad sh, hp; double acc = 0; long cnt = 0; float tp = 0; float h[2][4] {};
+    void prepare (double s) { sr = s; sh.reset(); hp.reset(); sh.set (2, 1681.97, 3.9998, 1, sr); hp.set (3, 38.135, 0, -6, sr); acc = 0; cnt = 0; tp = 0; for (auto& c : h) for (auto& v : c) v = 0; }
+    static inline float cr (const float* a, float t) /* Catmull-Rom antara a[1] dan a[2] */
+    { return 0.5f * (2 * a[1] + (-a[0] + a[2]) * t + (2 * a[0] - 5 * a[1] + 4 * a[2] - a[3]) * t * t + (-a[0] + 3 * a[1] - 3 * a[2] + a[3]) * t * t * t); }
+    template <class F> void process (const float* l, const float* r, int n, F&& onBlock)
+    {
+        const float* c[2] = { l, r };
+        for (int i = 0; i < n; ++i)
+        {
+            const float a = hp.process (0, sh.process (0, l[i])), b = hp.process (1, sh.process (1, r[i]));
+            acc += (double) a * a + (double) b * b; ++cnt;
+            if (cnt >= (long) (sr * 0.1)) { onBlock ((float) (acc / (double) cnt)); acc = 0; cnt = 0; }
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                float* q = h[ch]; q[0] = q[1]; q[1] = q[2]; q[2] = q[3]; q[3] = c[ch][i];
+                tp = std::max (tp, std::fabs (q[3]));
+                for (int f = 1; f < 4; ++f) tp = std::max (tp, std::fabs (cr (q, 0.25f * (float) f)));
             }
         }
     }

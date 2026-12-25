@@ -4,8 +4,9 @@
 #include <array>
 #include "Params.h"
 #include "Dsp.h"
+#include "Reverb.h"
 
-class ReyProcessor : public juce::AudioProcessor
+class ReyProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
     ReyProcessor();
@@ -21,13 +22,17 @@ public:
     static constexpr int midiQSize = 512;
     std::array<MidiMsg, midiQSize> midiQ {};
     juce::AbstractFifo midiFifo { midiQSize };
+    std::atomic<bool> editorOpen { false };   /* MIDI & loudness hanya diproses saat jendela plugin terbuka (banyak instance tidak bentrok) */
+    /* blok energi loudness 100 ms untuk UI */
+    std::array<float, 64> lkQ {};
+    juce::AbstractFifo lkFifo { 64 };
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return "REY Master Suite"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
-    double getTailLengthSeconds() const override { return 6.0; } /* ekor delay */
+    double getTailLengthSeconds() const override { return 10.0; } /* ekor delay & reverb */
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
@@ -42,7 +47,8 @@ public:
     struct Meters
     {
         std::atomic<float> inPk {0}, outPk {0}, outRmsSq {0};
-        std::atomic<float> compIn {0}, compOut {0}, compGr {0}, limIn {0}, limOut {0}, limGr {0}, gateGr {0}, deessGr {0};
+        std::atomic<float> compIn {0}, compOut {0}, compGr {0}, limIn {0}, limOut {0}, limGr {0}, gateGr {0}, deessGr {0}, tp {0};
+        std::atomic<float> nrPk[8] {{0}, {0}, {0}, {0}, {0}, {0}, {0}, {0}};
         std::atomic<float> mbGr[4] {{0}, {0}, {0}, {0}};
     } meters;
     static constexpr int ringSize = 16384;
@@ -63,6 +69,12 @@ private:
     rey::Multiband mb;
     rey::Chorus chorus;
     rey::Delay delay;
+    rey::ReyReverb reverb;
+    rey::NoiseRed nr;
+    rey::LoudMeter loud;
+    float lastDecay = -1, lastRvMode = -1;
+    std::atomic<bool> prepared { false };
+    void timerCallback() override;
     rey::Saturation sat;
     rey::Air air;
     rey::Imager imager;
