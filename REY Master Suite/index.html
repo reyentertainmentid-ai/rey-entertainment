@@ -786,6 +786,7 @@ function setP(m, p, f) {
   engine.param(m.id, p.k, p.a + clamp(f, 0, 1) * (p.b - p.a));
   if (cur === m.id) { const el = document.querySelector('.kn[data-mid="' + m.id + ':' + p.k + '"]'); if (el && el.refresh) el.refresh(); } }
 function onMsg(e) {
+  if (document.hidden) return; /* controller hanya untuk aplikasi yang sedang tampil */
   const d = e.data; if (!d || d.length < 2) return; const ty = d[0] & 0xF0, a = d[1], b = d.length > 2 ? d[2] : 0; let key, val;
   if (ty === 0xB0) { key = 'c' + a; val = b; } else if (ty === 0x90 && b > 0) { key = 'n' + a; val = b; } else return;
   lastTxt = lbl(key) + ' (' + full(key) + ') = ' + val; const lt = $q('#mlast'); if (lt) lt.textContent = lastTxt;

@@ -1514,6 +1514,11 @@ let lastConnectedId = null;
                 const command = status & 0xF0;
                 const channel = (status & 0x0F) + 1;
 
+                // Saat aplikasi tersembunyi, abaikan MIDI (Note OFF tetap diproses agar nada tidak macet)
+                const lepasNada = command === 0x80 || (command === 0x90 && data2 === 0) ||
+                    (command === 0xB0 && (data1 === 120 || data1 === 123));
+                if (document.hidden && !lepasNada) return;
+
                 if (command === 0x90 && data2 > 0) {
                     showMidiNote(data1, data2, true);
                     logMidi(

@@ -272,6 +272,7 @@ tombolLink.onclick = () => { belajar = sasaran; menu.hidden = true; $('midi').te
 tombolHapus.onclick = () => { delete link[sasaran]; simpanLink(); menu.hidden = true; };
 
 function pesanMidi({ data: [status, nomor, nilai] }) {
+  if (document.hidden) return; // knob hanya untuk aplikasi yang sedang tampil
   const jenis = status & 0xf0;
   if (jenis !== 0xb0 && !(jenis === 0x90 && nilai > 0)) return; // CC atau Note On
   const cc = jenis === 0xb0 ? nomor : 'n' + nomor;
